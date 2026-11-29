@@ -28,7 +28,7 @@ SUBSETS = {
     "FD001": {"conditions": 1, "fault_modes": 1, "train_units": 100, "test_units": 100},
     "FD002": {"conditions": 6, "fault_modes": 1, "train_units": 260, "test_units": 259},
     "FD003": {"conditions": 1, "fault_modes": 2, "train_units": 100, "test_units": 100},
-    "FD004": {"conditions": 6, "fault_modes": 2, "train_units": 248, "test_units": 249},
+    "FD004": {"conditions": 6, "fault_modes": 2, "train_units": 249, "test_units": 248},
 }
 DEFAULT_SUBSET = "FD001"
 

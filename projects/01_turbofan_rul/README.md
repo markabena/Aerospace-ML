@@ -30,7 +30,7 @@ Excellence:
 | FD001 | 100 / 100 | 1 | 1 (HPC degradation) |
 | FD002 | 260 / 259 | 6 | 1 |
 | FD003 | 100 / 100 | 1 | 2 (HPC + fan) |
-| FD004 | 248 / 249 | 6 | 2 |
+| FD004 | 249 / 248 | 6 | 2 |
 
 Each row: `unit_number`, `time_in_cycles`, 3 operational settings, 21 sensors.
 
