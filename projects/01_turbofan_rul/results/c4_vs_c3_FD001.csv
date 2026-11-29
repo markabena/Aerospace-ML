@@ -1,0 +1,4 @@
+model,test_rmse,test_rmse_capped_truth,test_mae,test_nasa_score,n_late,worst_late,test_rmse_std,test_nasa_std
+C3 grad_boosting,12.896,11.786,9.22,228.475,47.0,24.76,,
+"C4 LSTM, mean of 5 seeds",15.58,14.384,11.709,445.715,64.6,42.596,0.364,62.325
+"C4 LSTM, 5-seed ensemble",15.125,13.894,11.298,401.853,66.0,40.64,,

@@ -3,10 +3,11 @@
 Predicting how many operating cycles a turbofan engine has left before
 failure, using NASA's C-MAPSS run-to-failure dataset.
 
-**Status:** in progress — C1 (data + RUL labels), C2 (features), C3 (baseline models + NASA scoring) and C3.5 (all four subsets) complete.
+**Status:** in progress — C1 (data + RUL labels), C2 (features), C3 (baseline models + NASA scoring), C3.5 (all four subsets) and C4 (LSTM) complete.
 
 **FD001 result:** gradient boosting, **test RMSE 12.9 cycles**, NASA score 228, from 116 engineered features. See [C3](#baseline-models-c3).
 The same pipeline runs on all four subsets; see [Generalisation](#generalisation-c35).
+An LSTM on raw sensor windows does not beat it (15.6 ± 0.4 over 5 seeds); see [C4](#lstm-sequence-model-c4).
 
 ---
 
@@ -80,13 +81,17 @@ disable it and compare.
 │   ├── evaluate.py       # RMSE, MAE, NASA scoring function
 │   ├── train_baselines.py# C3 entry point: CV, test scoring, plots
 │   ├── summarise_subsets.py # C3.5: one-row-per-subset table
-│   └── ablate_conditions.py # C3.5: with vs without normalisation
+│   ├── ablate_conditions.py # C3.5: with vs without normalisation
+│   ├── sequences.py      # C4: per-engine sliding windows + min-max scaler
+│   ├── train_lstm.py     # C4 entry point: PyTorch LSTM, 5 seeds
+│   └── compare_c3_c4.py  # C4: side-by-side table and plot
 ├── tests/
 │   ├── make_mock_data.py # generates format-accurate mock files
 │   ├── test_data_loader.py
 │   ├── test_features.py
 │   ├── test_evaluate.py
-│   └── test_op_conditions.py # normalisation leakage tests
+│   ├── test_op_conditions.py # normalisation leakage tests
+│   └── test_sequences.py # windowing leakage tests
 ├── results/              # C3 metrics, predictions, plots
 └── requirements.txt
 ```
@@ -356,13 +361,96 @@ FD002 sensors the strongest correlation with RUL is 0.088, below the 0.10
 threshold, so the filter keeps none of them (one survives on FD004). That
 is why the "raw" rows above reuse the normalised run's sensor list.
 
+## LSTM sequence model (C4)
+
+```bash
+pip install -r requirements.txt        # project file: adds PyTorch
+python -m src.train_lstm               # FD001, 5 seeds, ~2 min on a MacBook (mps)
+python -m src.compare_c3_c4            # side-by-side table and plot
+```
+
+**The question:** C2 spent a lot of effort turning each engine's history
+into 116 summaries (rolling means, slopes, drift from baseline). Can a
+network that reads the raw readings directly learn those summaries itself,
+and do better?
+
+### Setup
+
+- **Input:** the last 30 cycles of the 14 sensors kept by C2's sensor
+  selection, min-max scaled with training statistics. No engineered
+  features. Each input is a 30 × 14 window (`src/sequences.py`).
+- **Model:** two stacked LSTM layers (64 units, dropout 0.2) → dense layer
+  → one RUL value. Trained on the same capped target as C3.
+- **Validation:** 20% of training engines held out *as whole engines* for
+  early stopping (patience 10 epochs, keep the best epoch). The test set is
+  not used until the end.
+- **Seeds:** LSTM results move with the random start, so the model is
+  trained with 5 seeds (which also pick the validation engines) and every
+  number is reported as mean ± standard deviation. A fixed seed reproduces
+  exactly, also on Apple's `mps` GPU.
+- **Scoring:** identical to C3: one prediction per test engine at its last
+  cycle, against `RUL_FD001.txt`, through `src/evaluate.py`.
+
+Leakage tests in `tests/test_sequences.py` tag every reading with its
+engine and cycle, then check that no window mixes engines, that the window
+for cycle *t* holds only cycles ≤ *t*, that short engines are padded with
+their own first reading, and that the scaler only ever saw training data.
+
+### Results — FD001, C3 vs C4
+
+| Model | Test RMSE | Test RMSE, capped truth | MAE | NASA score | Late predictions | Worst late |
+|---|---|---|---|---|---|---|
+| **C3 gradient boosting** (116 features) | **12.9** | **11.8** | **9.2** | **228** | 47 / 100 | **+25** |
+| C4 LSTM, mean ± std of 5 seeds | 15.6 ± 0.4 | 14.4 ± 0.5 | 11.7 | 446 ± 62 | 65 / 100 | +43 |
+| C4 LSTM, average of the 5 seeds | 15.1 | 13.9 | 11.3 | 402 | 66 / 100 | +41 |
+
+Source: [`results/c4_vs_c3_FD001.csv`](results/c4_vs_c3_FD001.csv),
+per-seed runs in [`results/c4_lstm_seeds_FD001.csv`](results/c4_lstm_seeds_FD001.csv).
+
+![C3 vs C4](results/c4_vs_c3_FD001.png)
+
+Test RMSE by how close the engine is to failure
+([`results/c4_vs_c3_bands_FD001.csv`](results/c4_vs_c3_bands_FD001.csv)):
+
+| True RUL | Engines | C3 gradient boosting | C4 LSTM (5-seed average) |
+|---|---|---|---|
+| 0–50 | 33 | **3.3** | 6.3 |
+| 50–100 | 34 | **12.7** | 20.7 |
+| 100–125 | 22 | 17.6 | **9.8** |
+| > 125 | 11 | **19.0** | 21.3 |
+
+**What the numbers say**
+
+- **Gradient boosting on good features beats the LSTM on FD001.** Every
+  one of the 5 seeds scored worse than C3 (best seed: 15.0). The gap is
+  not seed noise: the spread across seeds is 0.4 cycles, the gap is 2.7.
+- **It loses where it matters most.** Within 50 cycles of failure the LSTM's
+  error is about double C3's, and it is late on two-thirds of the engines
+  instead of half. Its NASA score is roughly twice as high.
+- **It does better on nearly-healthy engines** (true RUL 100–125). Here
+  C3's errors are mostly early (it predicts failure too soon), while the
+  LSTM stays closer to the cap. One possible reason is that C3's drift
+  features react to noise in engines that have barely started to degrade;
+  this has not been tested.
+- **Why the features win here.** FD001 has 100 training engines, one
+  flight condition and one fault mode. That is very little data for a
+  network to discover rolling trends and per-engine baselines on its own,
+  while C2 hands them over directly. The training curves
+  ([`results/c4_training_curves_FD001.png`](results/c4_training_curves_FD001.png))
+  are noisy from epoch to epoch, and two seeds stopped before epoch 25, so
+  this LSTM is not tuned to its limit (window length, size, learning rate
+  and patience are all first guesses). Any tuning would have to be judged
+  on the validation engines, not the test set.
+- Because FD001 did not beat 13.0, the LSTM was not run on FD002–FD004,
+  as planned.
+
 ## Roadmap
 
 - [x] **C1** — Data loading, RUL labelling, format verification *(validated on real FD001)*
 - [x] **C2** — Feature engineering: rolling statistics, trend slopes, sensor selection
 - [x] **C3** — Baseline models (random forest / gradient boosting) + NASA scoring function *(FD001 test RMSE 12.9)*
 - [x] **C3.5** — Generalisation to FD002–FD004, operating-condition normalisation
-- [ ] **C4** — LSTM sequence model *(scope decision pending C3 results)*
+- [x] **C4** — LSTM sequence model *(FD001 test RMSE 15.6 ± 0.4 over 5 seeds; gradient boosting still wins)*
 - [ ] **C5** — Results write-up and comparison against published benchmarks
 
 ## Citation

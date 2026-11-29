@@ -16,7 +16,7 @@ Every project here follows the same rules:
 
 ## Flagship: Turbofan Remaining Useful Life Prediction
 
-**[`projects/01_turbofan_rul`](projects/01_turbofan_rul/)** · NASA C-MAPSS · 🔵 In progress (phases C1–C3.5 of 5 complete)
+**[`projects/01_turbofan_rul`](projects/01_turbofan_rul/)** · NASA C-MAPSS · 🔵 In progress (phases C1–C4 of 5 complete)
 
 **Current result (FD001):** test RMSE **12.9 cycles**, NASA score **228**, gradient boosting on 116 engineered features. A naive baseline scores 43.1. Against test truth capped at 125, all four C-MAPSS subsets land between 11.6 and 12.6.
 
@@ -33,7 +33,9 @@ Work so far:
 - **Cap ablation**: training without the 125-cycle cap pushes test RMSE from 12.9 to 22.7 and the NASA score from 228 to 4,908.
 - **All four subsets**: the same pipeline runs on FD002–FD004. For the six-flight-condition subsets, sensors are z-scored within each condition (KMeans, fitted on train only), which cuts the capped-truth error by about a third.
 
-Next: an LSTM sequence model (C4), to see whether learning directly from raw sequences beats hand-built features, then a benchmark write-up (C5).
+- **LSTM comparison (C4)**: a two-layer PyTorch LSTM on raw 30-cycle sensor windows scores test RMSE 15.6 ± 0.4 over 5 seeds on FD001. Gradient boosting on the engineered features still wins, most clearly near failure.
+
+Next: a write-up against published C-MAPSS benchmarks (C5).
 
 ---
 

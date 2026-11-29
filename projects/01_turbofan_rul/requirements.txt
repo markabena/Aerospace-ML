@@ -2,3 +2,6 @@ pandas==3.1.1
 numpy==2.4.6
 scikit-learn==1.9.1
 matplotlib==3.11.2
+# C4 only (src/train_lstm.py). Not in the root requirements, so CI stays
+# light: the C4 leakage tests need numpy and pandas, not PyTorch.
+torch==2.15.0
