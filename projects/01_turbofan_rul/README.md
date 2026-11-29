@@ -3,11 +3,12 @@
 Predicting how many operating cycles a turbofan engine has left before
 failure, using NASA's C-MAPSS run-to-failure dataset.
 
-**Status:** in progress — C1 (data + RUL labels), C2 (features), C3 (baseline models + NASA scoring), C3.5 (all four subsets) and C4 (LSTM) complete.
+**Status:** C1 (data + RUL labels), C2 (features), C3 (baseline models + NASA scoring), C3.5 (all four subsets), C4 (LSTM) and C5 (benchmark comparison) complete.
 
 **FD001 result:** gradient boosting, **test RMSE 12.9 cycles**, NASA score 228, from 116 engineered features. See [C3](#baseline-models-c3).
 The same pipeline runs on all four subsets; see [Generalisation](#generalisation-c35).
 An LSTM on raw sensor windows does not beat it (15.6 ± 0.4 over 5 seeds); see [C4](#lstm-sequence-model-c4).
+How this compares with published results, and why that comparison is harder than it looks: [C5](#comparison-with-published-results-c5).
 
 ---
 
@@ -84,7 +85,8 @@ disable it and compare.
 │   ├── ablate_conditions.py # C3.5: with vs without normalisation
 │   ├── sequences.py      # C4: per-engine sliding windows + min-max scaler
 │   ├── train_lstm.py     # C4 entry point: PyTorch LSTM, 5 seeds
-│   └── compare_c3_c4.py  # C4: side-by-side table and plot
+│   ├── compare_c3_c4.py  # C4: side-by-side table and plot
+│   └── c5_benchmarks.py  # C5: cap floor + results under both conventions
 ├── tests/
 │   ├── make_mock_data.py # generates format-accurate mock files
 │   ├── test_data_loader.py
@@ -444,6 +446,127 @@ Test RMSE by how close the engine is to failure
 - Because FD001 did not beat 13.0, the LSTM was not run on FD002–FD004,
   as planned.
 
+## Comparison with published results (C5)
+
+```bash
+python -m src.c5_benchmarks     # cap floor + our results under both conventions
+```
+
+### One convention decides the comparison
+
+C-MAPSS papers almost all train on a target capped at 125–130 cycles. They
+differ, usually without saying so, in how they score the **test set**:
+against the raw `RUL_FD00X.txt` values, or against those values capped at
+125 too. On FD001 and FD003 the choice moves RMSE by 1–1.5 cycles. On
+FD002 and FD004 it is the difference between 24 and 12.
+
+A quick check settles which convention a paper probably used. A model
+trained on a capped target hardly ever predicts above 125, so even if it
+were perfect on every other engine it would miss each test engine above 125
+by (true − 125). That sets a floor on RMSE against raw truth
+([`results/c5_cap_floor.csv`](results/c5_cap_floor.csv)):
+
+| Subset | Test engines above 125 | Lowest possible RMSE vs raw truth |
+|---|---|---|
+| FD001 | 11 / 100 | 3.7 |
+| FD002 | 57 / 259 | 18.3 |
+| FD003 | 15 / 100 | 4.7 |
+| FD004 | 67 / 248 | 19.5 |
+
+A paper that trains with a 125 cap and reports FD002 RMSE below 18.3 must,
+in practice, have scored against capped truth.
+
+### The table
+
+All published numbers were checked against a PDF table, as noted in the
+"Source" column. Where I could not open the original paper, the numbers come
+from a later open-access paper that reprints them, and that is stated.
+
+**RMSE** (lower is better):
+
+| Method | FD001 | FD002 | FD003 | FD004 | Test truth capped? | Source |
+|---|---|---|---|---|---|---|
+| CNN — [Babu et al. 2016](https://doi.org/10.1007/978-3-319-32025-0_14) | 18.45 | 30.29 | 19.82 | 29.16 | not stated | original, Tables 2–3 |
+| LSTM — [Zheng et al. 2017](https://doi.org/10.1109/ICPHM.2017.7998311) | 16.14 | 24.49 | 16.18 | 28.17 | not verified | reprinted in [Qin et al. 2022](https://arxiv.org/abs/2202.10916), Table 4 |
+| DCNN — [Li et al. 2018](https://doi.org/10.1016/j.ress.2017.11.021) | 12.61 | 22.36 | 12.64 | 23.31 | not verified | reprinted in [Zhang et al.](https://arxiv.org/abs/2106.15842) Table III and Qin et al. Table 4 (they agree) |
+| DAST transformer — [Zhang et al. 2022](https://arxiv.org/abs/2106.15842) | 11.43 | 15.25 | 11.32 | 18.36 | not stated; FD002/FD004 are below the floor, so very likely capped | original, Tables III–IV, mean of 10 runs |
+| **This project, C3 gradient boosting — raw truth** | 12.90 | 24.45 | 13.31 | 25.01 | no | `results/c5_our_results.csv` |
+| **This project, C3 gradient boosting — capped truth** | 11.79 | 11.57 | 11.73 | 12.57 | yes | `results/c5_our_results.csv` |
+| This project, C4 LSTM (5-seed average) — raw / capped | 15.12 / 13.89 | – | – | – | both | `results/c5_our_results.csv` |
+
+**NASA score** (lower is better):
+
+| Method | FD001 | FD002 | FD003 | FD004 |
+|---|---|---|---|---|
+| CNN — Babu et al. 2016 | 1,287 | 13,570 | 1,596 | 7,886 |
+| LSTM — Zheng et al. 2017 | 338 | 4,450 | 852 | 5,550 |
+| DCNN — Li et al. 2018 | 274 | 10,412 | 284 | 12,466 |
+| DAST — Zhang et al. 2022 | 203 | 925 | 155 | 1,491 |
+| **This project, C3 — raw truth** | 228 | 5,574 | 297 | 3,751 |
+| **This project, C3 — capped truth** | 205 | 610 | 261 | 720 |
+
+The per-paper training cap, convention and source are in
+[`results/c5_published_benchmarks.csv`](results/c5_published_benchmarks.csv).
+
+### How to read it, honestly
+
+- **On FD001 and FD003, where the convention matters least,** the C3
+  model is in the same range as the published deep-learning models. It
+  beats the 2016 CNN and 2017 LSTM clearly, sits close to the 2018 DCNN, and
+  is behind the DAST transformer. Against raw truth DAST is about 1.5
+  cycles better on FD001 and 2 on FD003; against capped truth, about
+  0.4 cycles on both.
+- **On FD002 and FD004 the comparison depends on the convention.** Against
+  raw truth, C3 is mid-table. Against capped truth, which DAST very likely
+  used, C3 scores 11.6 and 12.6 against DAST's 15.3 and 18.4, with a lower
+  NASA score as well. The likely reason is the condition normalisation in
+  C3.5, but this is an inference from the cap-floor argument above. DAST
+  does not state its convention, and I have not rerun DAST.
+- **Not like-for-like in several ways:**
+  - the C3 numbers are one deterministic model, while DAST reports the
+    mean of 10 runs;
+  - window lengths, sensor sets and normalisation differ in every paper;
+  - Babu et al. chose a different cap for each subset;
+  - two of the four published rows are reprints, not read from the
+    original paper.
+- **What can be claimed:** under one stated convention (truth capped at
+  125, one prediction per engine), a gradient-boosting model on engineered
+  features scores RMSE 11.6–12.6 on all four C-MAPSS subsets. That is
+  competitive with published deep-learning results of 2016–2022.
+
+## Limitations
+
+- **Simulated data.** C-MAPSS is generated by a NASA engine simulator with
+  injected degradation. Real engines have maintenance events, sensor faults,
+  changing duty cycles and far fewer failures to learn from. Nothing here
+  has been tested on real fleet data.
+- **One fixed cap.** 125 cycles is a convention, not a measured property
+  of these engines. It was not tuned. It costs heavily on FD002/FD004, whose
+  test sets include engines with up to 194 cycles left, and the model can
+  never predict them correctly.
+- **Point predictions only.** Each engine gets one number with no
+  uncertainty. A maintenance planner needs "between 20 and 45 cycles, 90%
+  confidence", and this model cannot say how sure it is.
+- **One test split.** The official test set is small (100 engines on
+  FD001/FD003), so a difference of under a cycle between methods is within
+  noise.
+- **The LSTM was not tuned.** C4 shows that this LSTM loses, not that LSTMs
+  lose.
+
+## What I'd do next
+
+1. **Prediction intervals.** Quantile gradient boosting (10th / 50th / 90th
+   percentile models), or conformal prediction calibrated on held-out
+   training engines, then check that the 90% interval really contains about
+   90% of test engines.
+2. **Transfer across subsets.** Train on FD001 and test on FD003 (a new
+   fault mode), or train on FD002 and test on FD004. That measures how far
+   the features generalise beyond the conditions they were built on, which
+   is the question a real operator would ask.
+3. **Revisit the cap for multi-condition data.** Tune the cap with
+   engine-grouped CV (never on test), or replace it with a learned
+   degradation onset per engine.
+
 ## Roadmap
 
 - [x] **C1** — Data loading, RUL labelling, format verification *(validated on real FD001)*
@@ -451,7 +574,7 @@ Test RMSE by how close the engine is to failure
 - [x] **C3** — Baseline models (random forest / gradient boosting) + NASA scoring function *(FD001 test RMSE 12.9)*
 - [x] **C3.5** — Generalisation to FD002–FD004, operating-condition normalisation
 - [x] **C4** — LSTM sequence model *(FD001 test RMSE 15.6 ± 0.4 over 5 seeds; gradient boosting still wins)*
-- [ ] **C5** — Results write-up and comparison against published benchmarks
+- [x] **C5** — Comparison against published benchmarks, limitations, next steps
 
 ## Citation
 

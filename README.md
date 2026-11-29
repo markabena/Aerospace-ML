@@ -16,9 +16,9 @@ Every project here follows the same rules:
 
 ## Flagship: Turbofan Remaining Useful Life Prediction
 
-**[`projects/01_turbofan_rul`](projects/01_turbofan_rul/)** · NASA C-MAPSS · 🔵 In progress (phases C1–C4 of 5 complete)
+**[`projects/01_turbofan_rul`](projects/01_turbofan_rul/)** · NASA C-MAPSS · ✅ Complete (phases C1–C5)
 
-**Current result (FD001):** test RMSE **12.9 cycles**, NASA score **228**, gradient boosting on 116 engineered features. A naive baseline scores 43.1. Against test truth capped at 125, all four C-MAPSS subsets land between 11.6 and 12.6.
+**Headline result:** gradient boosting on engineered features scores test RMSE **11.6–12.6 cycles on all four C-MAPSS subsets** (test truth capped at 125, one prediction per engine), competitive with published deep-learning results from 2016–2022. Against the raw test truth, FD001 is **12.9** (NASA score 228), against 43.1 for a naive baseline. [Comparison and caveats](projects/01_turbofan_rul/README.md#comparison-with-published-results-c5).
 
 This project predicts how many cycles an aircraft engine has left before failure, using run-to-failure sensor data. Errors are not symmetric: over-predicting remaining life keeps a failing engine in service. The evaluation is built around that.
 
@@ -35,7 +35,9 @@ Work so far:
 
 - **LSTM comparison (C4)**: a two-layer PyTorch LSTM on raw 30-cycle sensor windows scores test RMSE 15.6 ± 0.4 over 5 seeds on FD001. Gradient boosting on the engineered features still wins, most clearly near failure.
 
-Next: a write-up against published C-MAPSS benchmarks (C5).
+- **Benchmark comparison (C5)**: results set against four published C-MAPSS models (CNN 2016, LSTM 2017, DCNN 2018, DAST transformer 2022), with every source linked. It shows that FD002/FD004 comparisons hinge on whether the test truth is capped, which papers rarely state, and how to infer it from a simple RMSE floor.
+
+Next: prediction intervals and a cross-subset transfer test (see the project's [What I'd do next](projects/01_turbofan_rul/README.md#what-id-do-next)).
 
 ---
 
@@ -59,7 +61,7 @@ Next: a write-up against published C-MAPSS benchmarks (C5).
 
 | # | Project | Domain | Status |
 |---|---------|--------|--------|
-| 01 | [Turbofan RUL Prediction](projects/01_turbofan_rul/) | Predictive maintenance | 🔵 In progress |
+| 01 | [Turbofan RUL Prediction](projects/01_turbofan_rul/) | Predictive maintenance | ✅ Complete (C1–C5) |
 | 02 | [Spacecraft Telemetry Anomaly Detection](projects/02_telemetry_anomaly/) | Flight operations (NASA SMAP/MSL) | 🟡 Planned |
 | 03 | [CFD Icing Surrogate Model](projects/03_cfd_icing_surrogate/) | Aerodynamics | 🟡 Planned |
 | 04 | [Aviation Regulations RAG Assistant](projects/04_aviation_rag/) | LLMs for aviation compliance | 🟡 Planned |

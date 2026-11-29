@@ -1,0 +1,6 @@
+model,subset,rmse_raw_truth,nasa_raw_truth,rmse_capped_truth,nasa_capped_truth
+C3 grad_boosting (best on CV),FD001,12.9,228.47,11.79,204.74
+C4 LSTM (5-seed average),FD001,15.12,401.85,13.89,367.84
+C3 grad_boosting (best on CV),FD002,24.45,5573.94,11.57,610.4
+C3 grad_boosting (best on CV),FD003,13.31,297.34,11.73,261.11
+C3 grad_boosting (best on CV),FD004,25.01,3750.77,12.57,719.52
