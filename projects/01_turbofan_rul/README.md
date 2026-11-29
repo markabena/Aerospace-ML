@@ -3,7 +3,9 @@
 Predicting how many operating cycles a turbofan engine has left before
 failure, using NASA's C-MAPSS run-to-failure dataset.
 
-**Status:** in progress — Phases C1 (data loading and RUL labelling) and C2 (feature engineering) complete.
+**Status:** in progress — C1 (data + RUL labels), C2 (features) and C3 (baseline models + NASA scoring) complete.
+
+**FD001 result:** gradient boosting, **test RMSE 13.0 cycles**, NASA score 237, from 116 engineered features. See [C3](#baseline-models-c3).
 
 ---
 
@@ -70,11 +72,17 @@ disable it and compare.
 │   └── README.md         # how to obtain the dataset
 ├── src/
 │   ├── config.py         # schema, paths, subset metadata
-│   └── data_loader.py    # loading + RUL labelling
+│   ├── data_loader.py    # loading + RUL labelling
+│   ├── features.py       # sensor selection + rolling/trend/baseline features
+│   ├── build_dataset.py  # C2 entry point: raw -> feature CSVs
+│   ├── evaluate.py       # RMSE, MAE, NASA scoring function
+│   └── train_baselines.py# C3 entry point: CV, test scoring, plots
 ├── tests/
 │   ├── make_mock_data.py # generates format-accurate mock files
-│   └── test_data_loader.py
-├── results/
+│   ├── test_data_loader.py
+│   ├── test_features.py
+│   └── test_evaluate.py
+├── results/              # C3 metrics, predictions, plots
 └── requirements.txt
 ```
 
@@ -170,11 +178,90 @@ model, so both are tested explicitly in `tests/test_features.py`:
 Total engine lifetime is deliberately excluded from all features: it is
 only knowable after failure, so using it would leak the answer directly.
 
+## Baseline models (C3)
+
+```bash
+python -m src.train_baselines          # FD001, ~6 min on a laptop CPU
+```
+
+### How it is scored
+
+The test set stops each engine at an unknown point before failure. The
+benchmark asks one question per engine — *at the last cycle you have seen,
+how many are left?* — so exactly **one prediction per engine** is scored,
+against the official `RUL_FD001.txt` ground truth (uncapped).
+
+Two metrics, because they disagree in useful ways:
+
+- **RMSE** — typical error in cycles.
+- **NASA score** (PHM08, Saxena et al. 2008) — with `d = predicted − true`,
+  each engine costs `exp(−d/13) − 1` if early and `exp(d/10) − 1` if late,
+  summed over engines. Lower is better. A late prediction means an engine
+  stays in service past the point it should have come out, so late errors
+  are penalised harder, and because the penalty is exponential, one very
+  late prediction can dominate the total.
+
+### Validation without touching the test set
+
+Models are compared with 5-fold **GroupKFold by engine**: an engine is never
+in both the training and validation fold (rows from the same engine are
+near-duplicates, so a row-level split would leak). Each held-out engine is
+then cut at 5 random points to mimic the truncated test set, and only those
+rows are scored. The best model is picked on CV; the test set is used once,
+for the final number.
+
+### Results — FD001
+
+| Model | CV RMSE | Test RMSE | Test MAE | NASA score | Worst late error |
+|---|---|---|---|---|---|
+| Naive (predict the mean) | 42.6 | 43.1 | 35.9 | 33,629 | +80 |
+| Ridge regression | 16.5 | 17.5 | 14.0 | 461 | +36 |
+| Random forest | 12.4 | 13.0 | 9.6 | **220** | **+27** |
+| **Gradient boosting** | **11.1** | **13.0** | **9.3** | 237 | +29 |
+
+![Predictions](results/c3_predictions_FD001.png)
+
+**What the numbers say**
+
+- **Features did most of the work.** A linear model on the C2 features
+  already lands at 17.5. Trees add non-linearity and take it to 13.0.
+- **Random forest and gradient boosting tie on RMSE, but not on cost.**
+  Gradient boosting won CV and was selected; on the test set random forest
+  has the lower NASA score because its worst late miss is smaller. Which one
+  to deploy depends on whether you are optimising average accuracy or
+  worst-case safety — that is the reason to report both metrics.
+- **Accurate where it matters.** Below ~40 cycles remaining, predictions sit
+  almost on the diagonal. The spread is in the 80–145 range, where engines
+  still look healthy and the cap holds predictions near 125.
+- **The largest NASA penalties come from early misses on healthy engines**
+  (units 45 and 12: true RUL 114 and 124, predicted ~71 and ~84). These are
+  conservative errors, the cheaper kind.
+
+### What the RUL cap is worth
+
+Same gradient-boosting model, same features, only the training target changed:
+
+| Training target | Test RMSE | NASA score |
+|---|---|---|
+| Capped at 125 | **13.0** | **237** |
+| Uncapped | 22.3 | 4,170 |
+
+Removing the cap makes the RMSE about 70% worse and the NASA score 17×
+worse. The uncapped model tries to tell engines at cycle 10 apart from
+engines at cycle 60 using sensors that cannot see the difference, and it
+pays for that guess on the test engines, which are all past that point.
+The cap is a modelling decision, and this measures what it is worth.
+
+![Feature importance](results/c3_rf_importance_FD001.png)
+
+Rolling means and baseline deviations dominate. No single raw sensor
+reading makes the top 15.
+
 ## Roadmap
 
 - [x] **C1** — Data loading, RUL labelling, format verification *(validated on real FD001)*
 - [x] **C2** — Feature engineering: rolling statistics, trend slopes, sensor selection
-- [ ] **C3** — Baseline models (random forest / gradient boosting) + NASA scoring function
+- [x] **C3** — Baseline models (random forest / gradient boosting) + NASA scoring function *(FD001 test RMSE 13.0)*
 - [ ] **C4** — LSTM sequence model *(scope decision pending C3 results)*
 - [ ] **C5** — Results write-up and comparison against published benchmarks
 
