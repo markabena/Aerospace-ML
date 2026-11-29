@@ -16,9 +16,9 @@ Every project here follows the same rules:
 
 ## Flagship: Turbofan Remaining Useful Life Prediction
 
-**[`projects/01_turbofan_rul`](projects/01_turbofan_rul/)** · NASA C-MAPSS · 🔵 In progress (phases C1–C3 of 5 complete)
+**[`projects/01_turbofan_rul`](projects/01_turbofan_rul/)** · NASA C-MAPSS · 🔵 In progress (phases C1–C3.5 of 5 complete)
 
-**Current result (FD001):** test RMSE **13.0 cycles**, NASA score **237**, gradient boosting on 116 engineered features. A naive baseline scores 43.1.
+**Current result (FD001):** test RMSE **12.9 cycles**, NASA score **228**, gradient boosting on 116 engineered features. A naive baseline scores 43.1. Against test truth capped at 125, all four C-MAPSS subsets land between 11.6 and 12.6.
 
 This project predicts how many cycles an aircraft engine has left before failure, using run-to-failure sensor data. Errors are not symmetric: over-predicting remaining life keeps a failing engine in service. The evaluation is built around that.
 
@@ -30,7 +30,8 @@ Work so far:
 - **Data-driven sensor selection** that catches `sensor_6`, a sensor with non-zero variance but only two distinct values across 20,631 rows.
 - **Leakage tests** that prove no rolling window crosses between engines or looks forward in time.
 - **Baseline models scored the way the benchmark scores**: one prediction per test engine at its last seen cycle, RMSE plus NASA's asymmetric score (late predictions cost more). Model selection uses engine-grouped cross-validation on simulated truncations, so the test set is touched once.
-- **Cap ablation**: training without the 125-cycle cap pushes test RMSE from 13.0 to 22.3 and the NASA score from 237 to 4,170.
+- **Cap ablation**: training without the 125-cycle cap pushes test RMSE from 12.9 to 22.7 and the NASA score from 228 to 4,908.
+- **All four subsets**: the same pipeline runs on FD002–FD004. For the six-flight-condition subsets, sensors are z-scored within each condition (KMeans, fitted on train only), which cuts the capped-truth error by about a third.
 
 Next: an LSTM sequence model (C4), to see whether learning directly from raw sequences beats hand-built features, then a benchmark write-up (C5).
 

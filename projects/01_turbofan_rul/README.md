@@ -3,9 +3,10 @@
 Predicting how many operating cycles a turbofan engine has left before
 failure, using NASA's C-MAPSS run-to-failure dataset.
 
-**Status:** in progress — C1 (data + RUL labels), C2 (features) and C3 (baseline models + NASA scoring) complete.
+**Status:** in progress — C1 (data + RUL labels), C2 (features), C3 (baseline models + NASA scoring) and C3.5 (all four subsets) complete.
 
-**FD001 result:** gradient boosting, **test RMSE 13.0 cycles**, NASA score 237, from 116 engineered features. See [C3](#baseline-models-c3).
+**FD001 result:** gradient boosting, **test RMSE 12.9 cycles**, NASA score 228, from 116 engineered features. See [C3](#baseline-models-c3).
+The same pipeline runs on all four subsets; see [Generalisation](#generalisation-c35).
 
 ---
 
@@ -74,14 +75,18 @@ disable it and compare.
 │   ├── config.py         # schema, paths, subset metadata
 │   ├── data_loader.py    # loading + RUL labelling
 │   ├── features.py       # sensor selection + rolling/trend/baseline features
+│   ├── op_conditions.py  # C3.5: flight-condition clustering + normalisation
 │   ├── build_dataset.py  # C2 entry point: raw -> feature CSVs
 │   ├── evaluate.py       # RMSE, MAE, NASA scoring function
-│   └── train_baselines.py# C3 entry point: CV, test scoring, plots
+│   ├── train_baselines.py# C3 entry point: CV, test scoring, plots
+│   ├── summarise_subsets.py # C3.5: one-row-per-subset table
+│   └── ablate_conditions.py # C3.5: with vs without normalisation
 ├── tests/
 │   ├── make_mock_data.py # generates format-accurate mock files
 │   ├── test_data_loader.py
 │   ├── test_features.py
-│   └── test_evaluate.py
+│   ├── test_evaluate.py
+│   └── test_op_conditions.py # normalisation leakage tests
 ├── results/              # C3 metrics, predictions, plots
 └── requirements.txt
 ```
@@ -181,7 +186,8 @@ only knowable after failure, so using it would leak the answer directly.
 ## Baseline models (C3)
 
 ```bash
-python -m src.train_baselines          # FD001, ~6 min on a laptop CPU
+python -m src.train_baselines          # FD001, ~5 min on a laptop CPU
+python -m src.train_baselines FD002    # any subset
 ```
 
 ### How it is scored
@@ -216,20 +222,26 @@ for the final number.
 |---|---|---|---|---|---|
 | Naive (predict the mean) | 42.6 | 43.1 | 35.9 | 33,629 | +80 |
 | Ridge regression | 16.5 | 17.5 | 14.0 | 461 | +36 |
-| Random forest | 12.4 | 13.0 | 9.6 | **220** | **+27** |
-| **Gradient boosting** | **11.1** | **13.0** | **9.3** | 237 | +29 |
+| Random forest | 12.4 | 13.0 | 9.6 | **220** | +27 |
+| **Gradient boosting** | **11.2** | **12.9** | **9.2** | 228 | **+25** |
+
+*Numbers from scikit-learn 1.9.1 (pinned in `requirements.txt`). The first
+C3 run used an older version, where gradient boosting scored 13.0 / 237;
+random forest is identical on both.*
 
 ![Predictions](results/c3_predictions_FD001.png)
 
 **What the numbers say**
 
 - **Features did most of the work.** A linear model on the C2 features
-  already lands at 17.5. Trees add non-linearity and take it to 13.0.
-- **Random forest and gradient boosting tie on RMSE, but not on cost.**
-  Gradient boosting won CV and was selected; on the test set random forest
-  has the lower NASA score because its worst late miss is smaller. Which one
-  to deploy depends on whether you are optimising average accuracy or
-  worst-case safety — that is the reason to report both metrics.
+  already lands at 17.5. Trees add non-linearity and take it to about 13.
+- **Random forest and gradient boosting are close on RMSE, but not on cost.**
+  Gradient boosting won CV and was selected, and has the lower RMSE and the
+  smaller worst late miss. Random forest still has the lower NASA score: it
+  is late on more engines (58 vs 47), but by smaller amounts, and the
+  exponential penalty rewards that. Which one to deploy depends on whether
+  you are optimising average accuracy or total maintenance cost — that is
+  the reason to report both metrics.
 - **Accurate where it matters.** Below ~40 cycles remaining, predictions sit
   almost on the diagonal. The spread is in the 80–145 range, where engines
   still look healthy and the cap holds predictions near 125.
@@ -243,10 +255,10 @@ Same gradient-boosting model, same features, only the training target changed:
 
 | Training target | Test RMSE | NASA score |
 |---|---|---|
-| Capped at 125 | **13.0** | **237** |
-| Uncapped | 22.3 | 4,170 |
+| Capped at 125 | **12.9** | **228** |
+| Uncapped | 22.7 | 4,908 |
 
-Removing the cap makes the RMSE about 70% worse and the NASA score 17×
+Removing the cap makes the RMSE about 75% worse and the NASA score 21×
 worse. The uncapped model tries to tell engines at cycle 10 apart from
 engines at cycle 60 using sensors that cannot see the difference, and it
 pays for that guess on the test engines, which are all past that point.
@@ -257,11 +269,99 @@ The cap is a modelling decision, and this measures what it is worth.
 Rolling means and baseline deviations dominate. No single raw sensor
 reading makes the top 15.
 
+## Generalisation (C3.5)
+
+FD001 is the easiest subset: one flight condition, one fault mode. The
+question here is whether the C2 features hold up on the other three.
+
+```bash
+python -m src.train_baselines FD003        # repeat for FD002, FD004
+python -m src.summarise_subsets            # -> results/c3_all_subsets.csv
+python -m src.ablate_conditions FD002      # what normalisation is worth
+```
+
+### Operating-condition normalisation
+
+In FD002 and FD004 each engine flies through six flight conditions
+(altitude, Mach number, throttle). A sensor jumps by far more when the
+aircraft changes altitude than it ever drifts from wear, so a raw reading
+mostly says *where* the engine is flying, not *how worn* it is.
+`src/op_conditions.py` fixes this in two steps, both fitted on training
+engines only:
+
+1. **Find the conditions.** KMeans with k = 6 on the three op settings
+   (standardised first). It recovers the six standard C-MAPSS conditions
+   exactly: altitudes 0, 10, 20, 25, 35 and 42 thousand ft.
+2. **Remove them.** Each sensor becomes a z-score within its condition,
+   using that condition's training mean and standard deviation. Zero then
+   means "normal for this flight condition".
+
+The C2 features are built on these normalised sensors. Test engines are
+assigned to the nearest *training* cluster and scaled with *training*
+statistics; `tests/test_op_conditions.py` checks that changing the test
+data cannot move any of those numbers.
+
+The one FD001-specific constant in the pipeline is gone too:
+`cycle_normalised` used to divide by a hardcoded 362 (FD001's longest
+life). It now uses the longest life in the training data. On FD001 that is
+still 362, and the FD001 feature file is byte-identical to before.
+
+### Results — all four subsets
+
+Best model chosen on engine-grouped CV for each subset (gradient boosting
+won all four). Test set scored once, one prediction per engine.
+
+| Subset | Conditions | Fault modes | Test engines | CV RMSE | Test RMSE | Test RMSE, truth capped at 125 | NASA score |
+|---|---|---|---|---|---|---|---|
+| FD001 | 1 | 1 | 100 | 11.2 | **12.9** | 11.8 | 228 |
+| FD003 | 1 | 2 | 100 | 10.3 | **13.3** | 11.7 | 297 |
+| FD002 | 6 | 1 | 259 | 12.1 | 24.4 | **11.6** | 5,574 |
+| FD004 | 6 | 2 | 248 | 13.3 | 25.0 | **12.6** | 3,751 |
+
+Source: [`results/c3_all_subsets.csv`](results/c3_all_subsets.csv); full
+per-model tables in `results/c3_metrics_FD00X.csv`.
+
+**What the numbers say**
+
+- **The features transfer.** FD003 adds a second fault mode and lands within
+  half a cycle of FD001. Nothing in the pipeline had to change.
+- **On FD002/FD004 the error is the cap, not the conditions.** Their test
+  sets contain many engines that are still young: 57 of 259 (FD002) and 67
+  of 248 (FD004) have true RUL above 125, up to 194. A model trained on a
+  target capped at 125 never predicts much above 125, so those engines
+  account for over 80% of the squared error and the NASA score. On the
+  engines at or below the cap, test RMSE is 11.8 (FD002) and 13.0 (FD004),
+  the same as FD001. Training uncapped does not rescue it either (24.6 on
+  FD002, 34.4 on FD004, `results/c3_cap_ablation_FD00X.csv`).
+- **This is why "capped test truth" matters when comparing to papers.**
+  Many published C-MAPSS results also cap the test ground truth at 125
+  before computing RMSE. Against capped truth all four subsets sit between
+  11.6 and 12.6. C5 compares like with like.
+
+### What normalisation is worth
+
+Gradient boosting, same 15 (FD002) or 13 (FD004) sensors, only the
+normalisation switched off:
+
+| Subset | Sensors | Test RMSE | Test RMSE, capped truth | NASA score |
+|---|---|---|---|---|
+| FD002 | condition-normalised | **24.5** | **11.6** | **5,574** |
+| FD002 | raw | 27.9 | 16.4 | 10,285 |
+| FD004 | condition-normalised | **25.0** | **12.6** | **3,751** |
+| FD004 | raw | 29.9 | 18.8 | 7,608 |
+
+Normalisation cuts the capped-truth error by about a third and halves the
+NASA score. Without it, the sensor-selection filter breaks too. On raw
+FD002 sensors the strongest correlation with RUL is 0.088, below the 0.10
+threshold, so the filter keeps none of them (one survives on FD004). That
+is why the "raw" rows above reuse the normalised run's sensor list.
+
 ## Roadmap
 
 - [x] **C1** — Data loading, RUL labelling, format verification *(validated on real FD001)*
 - [x] **C2** — Feature engineering: rolling statistics, trend slopes, sensor selection
-- [x] **C3** — Baseline models (random forest / gradient boosting) + NASA scoring function *(FD001 test RMSE 13.0)*
+- [x] **C3** — Baseline models (random forest / gradient boosting) + NASA scoring function *(FD001 test RMSE 12.9)*
+- [x] **C3.5** — Generalisation to FD002–FD004, operating-condition normalisation
 - [ ] **C4** — LSTM sequence model *(scope decision pending C3 results)*
 - [ ] **C5** — Results write-up and comparison against published benchmarks
 

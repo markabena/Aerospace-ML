@@ -196,10 +196,20 @@ def add_baseline_deviation(df, sensors, baseline_cycles=20, group_col="unit_numb
     return pd.concat([df, pd.DataFrame(new_columns, index=df.index)], axis=1)
 
 
-def add_cycle_features(df, group_col="unit_number"):
+def add_cycle_features(df, cycle_scale=None, group_col="unit_number"):
     """
     Age features. time_in_cycles alone is already informative -- an engine
     at cycle 300 is likelier to be near failure than one at cycle 20.
+
+    cycle_normalised = time_in_cycles / cycle_scale, where cycle_scale is
+    the longest life seen in the TRAINING data (362 on FD001). It used to be
+    hardcoded to 362, which silently mis-scaled every other subset. Pass the
+    training value explicitly when building test features; if cycle_scale is
+    None it is taken from `df` itself, which is only correct for train.
+
+    It is a fixed, fleet-wide constant, not a per-engine one, so it does not
+    leak any engine's own lifetime. (For tree models and the scaled Ridge it
+    is a plain rescale of time_in_cycles, so it changes no predictions.)
 
     Deliberately NOT included: anything derived from the engine's total
     lifetime (e.g. fraction of life elapsed). Total lifetime is only
@@ -207,19 +217,25 @@ def add_cycle_features(df, group_col="unit_number"):
     answer directly into the features. It produces near-perfect offline
     scores and a completely useless model.
     """
+    if cycle_scale is None:
+        cycle_scale = float(df["time_in_cycles"].max())
     df = df.copy()
-    df["cycle_normalised"] = df["time_in_cycles"] / 362.0  # FD001 max observed
+    df["cycle_normalised"] = df["time_in_cycles"] / cycle_scale
     return df
 
 
 # ---------------------------------------------------------------------------
 # PIPELINE
 # ---------------------------------------------------------------------------
-def build_features(df, sensors, settings=None, windows=(5, 20), baseline_cycles=20):
-    """Run the full feature-engineering pipeline and return (df, feature_names)."""
+def build_features(df, sensors, settings=None, windows=(5, 20), baseline_cycles=20,
+                   cycle_scale=None):
+    """Run the full feature-engineering pipeline and return (df, feature_names).
+
+    cycle_scale: see add_cycle_features -- pass the training value for test.
+    """
     df = add_rolling_features(df, sensors, windows=windows)
     df = add_baseline_deviation(df, sensors, baseline_cycles=baseline_cycles)
-    df = add_cycle_features(df)
+    df = add_cycle_features(df, cycle_scale=cycle_scale)
 
     engineered = [
         c for c in df.columns

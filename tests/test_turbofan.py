@@ -9,7 +9,8 @@ PROJECTS = Path(__file__).resolve().parents[1] / "projects"
 TURBOFAN = PROJECTS / "01_turbofan_rul"
 
 
-@pytest.mark.parametrize("script", ["test_data_loader.py", "test_features.py", "test_evaluate.py"])
+@pytest.mark.parametrize("script", ["test_data_loader.py", "test_features.py", "test_evaluate.py",
+                                    "test_op_conditions.py"])
 def test_turbofan_suite(script):
     subprocess.run([sys.executable, "tests/make_mock_data.py"], cwd=TURBOFAN,
                    check=True, capture_output=True)

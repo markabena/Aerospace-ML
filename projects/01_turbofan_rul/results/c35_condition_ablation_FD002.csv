@@ -1,0 +1,3 @@
+subset,sensors,sensors_used,test_rmse,test_rmse_capped_truth,test_nasa_score
+FD002,condition-normalised,15,24.45,11.573,5573.646
+FD002,raw,15,27.901,16.441,10285.356

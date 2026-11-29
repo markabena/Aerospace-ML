@@ -1,11 +1,17 @@
 """
 C2 entry point: raw C-MAPSS -> engineered feature set on disk.
 
-Run:  python -m src.build_dataset
+Run:  python -m src.build_dataset            (FD001)
+      python -m src.build_dataset FD002
+
+Everything that is FITTED -- the condition clusters and their statistics,
+the sensor selection, the cycle scale -- is fitted on the training engines
+only and then reused unchanged for the test engines.
 """
+import sys
 import time
 
-from . import config, data_loader as dl, features as ft
+from . import config, data_loader as dl, features as ft, op_conditions as oc
 
 
 def main(subset=config.DEFAULT_SUBSET):
@@ -17,6 +23,19 @@ def main(subset=config.DEFAULT_SUBSET):
     dl.summarise(train, f"{subset} train")
     print()
 
+    test_raw, true_rul = dl.load_test(subset)
+    test = dl.add_test_rul(test_raw, true_rul)
+
+    # Six-condition subsets: z-score every sensor within its operating
+    # condition BEFORE selection and feature building (see op_conditions.py).
+    if oc.needs_condition_normalisation(subset):
+        norm = oc.ConditionNormaliser(n_conditions=config.SUBSETS[subset]["conditions"]).fit(train)
+        print("Operating conditions found on train (KMeans, k=%d):" % norm.n_conditions)
+        print(oc.cluster_report(norm, train).to_string())
+        print()
+        train = norm.transform(train)
+        test = norm.transform(test)
+
     # Sensor selection is fitted on TRAINING data only, then reused for
     # test. Selecting on the combined set would let test data influence
     # which features exist -- a subtle form of leakage.
@@ -24,13 +43,14 @@ def main(subset=config.DEFAULT_SUBSET):
     settings = ft.select_operational_settings(train)
     print()
 
-    train_f, feature_names = ft.build_features(train, sensors, settings)
+    # Longest training life, used to scale the cycle-count feature.
+    cycle_scale = float(train["time_in_cycles"].max())
+
+    train_f, feature_names = ft.build_features(train, sensors, settings, cycle_scale=cycle_scale)
     print(f"Feature count: {len(feature_names)}")
     print(f"Train matrix:  {train_f[feature_names].shape}")
 
-    test_raw, true_rul = dl.load_test(subset)
-    test = dl.add_test_rul(test_raw, true_rul)
-    test_f, _ = ft.build_features(test, sensors, settings)
+    test_f, _ = ft.build_features(test, sensors, settings, cycle_scale=cycle_scale)
     print(f"Test matrix:   {test_f[feature_names].shape}")
 
     config.PROCESSED_DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -47,4 +67,4 @@ def main(subset=config.DEFAULT_SUBSET):
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1] if len(sys.argv) > 1 else config.DEFAULT_SUBSET)

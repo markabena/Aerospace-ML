@@ -1,0 +1,5 @@
+model,cv_rmse,cv_nasa_per_engine,test_rmse,test_rmse_capped_truth,test_mae,test_nasa_score,n_late,worst_late
+naive_mean,41.784,558.173,54.902,45.565,46.753,189682.818,135,86.985
+ridge,16.708,18.093,28.352,16.595,21.45,5560.457,122,51.408
+random_forest,14.133,10.814,26.399,14.126,18.69,4507.789,125,51.299
+grad_boosting,13.341,12.307,25.012,12.572,17.175,3750.838,112,41.094

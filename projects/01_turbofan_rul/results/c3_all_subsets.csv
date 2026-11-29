@@ -1,0 +1,5 @@
+subset,conditions,fault_modes,best_model,cv_rmse,test_rmse,test_rmse_capped_truth,test_nasa_score,worst_late
+FD001,1,1,grad_boosting,11.2,12.9,11.79,228.47,24.76
+FD002,6,1,grad_boosting,12.1,24.45,11.57,5573.65,46.21
+FD003,1,2,grad_boosting,10.34,13.31,11.73,297.36,42.17
+FD004,6,2,grad_boosting,13.34,25.01,12.57,3750.84,41.09
