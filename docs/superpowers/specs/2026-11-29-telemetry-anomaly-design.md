@@ -93,6 +93,7 @@ been criticised. Doing it rigorously is the point.
   so "no labelled anomalies in train" holds by construction. Unlabelled
   oddities in training data are possible and are left in, as in the
   original work; this is listed as a limitation.
+- T1 checkpoint (2026-11-29): Mark decided to keep P-2 (both label rows) and T-10 as published.
 
 ## Approaches considered
 
@@ -158,6 +159,9 @@ Mark agreed to approach 1 and the T1–T5 phase plan.
   the paper or the original repo's config, checked against the source and
   cited in a comment.
 - Mean ± std over seeds.
+- T3 must handle zero-variance error windows (constant-train channels give
+  long stretches of identical scores), and baselines enter the dynamic
+  threshold through `scorable_test_scores`.
 - Leakage tests cover the scores (causal) and check the threshold's
   look-ahead never goes beyond its stated bound.
 - Optional, decided at the T3 checkpoint: a strictly causal variant of the

@@ -9,7 +9,8 @@ PROJECTS = Path(__file__).resolve().parents[1] / "projects"
 TELEMETRY = PROJECTS / "02_telemetry_anomaly"
 
 
-@pytest.mark.parametrize("script", ["test_data_loader.py", "test_evaluate.py", "test_summarise.py"])
+@pytest.mark.parametrize("script", ["test_data_loader.py", "test_evaluate.py", "test_summarise.py",
+                                    "test_baselines.py", "test_run_baselines.py"])
 def test_telemetry_suite(script):
     subprocess.run([sys.executable, "tests/make_mock_data.py"], cwd=TELEMETRY,
                    check=True, capture_output=True)

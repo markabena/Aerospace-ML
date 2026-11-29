@@ -43,3 +43,12 @@ VALUE_COLUMN = 0
 # comparison is fair.
 SCORE_WINDOW = 250
 N_PREDICTIONS = 10
+
+# --- Baseline scorer settings (T2) ---------------------------------------
+# All fixed in advance. Nothing here is tuned on test labels.
+ZSCORE_WINDOW = 250       # Matches SCORE_WINDOW, so z-scores exist wherever the forecaster's would.
+IF_WINDOW = 10            # Short window: captures local shape (mean/std) without blurring spikes.
+IF_N_ESTIMATORS = 100     # scikit-learn's own default; enough trees for a stable score.
+IF_SEED = 0               # Fixed seed so every run gives identical scores.
+THRESHOLD_QUANTILE = 0.999  # Flag roughly the top 0.1% of training scores as anomalous.
+STD_FLOOR = 1e-3          # Stops division by ~0 when a window is flat; small vs. typical normalised telemetry spread.

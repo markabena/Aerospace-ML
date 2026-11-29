@@ -62,7 +62,7 @@ Next: prediction intervals and a cross-subset transfer test (see the project's [
 | # | Project | Domain | Status |
 |---|---------|--------|--------|
 | 01 | [Turbofan RUL Prediction](projects/01_turbofan_rul/) | Predictive maintenance | ✅ Complete (C1–C5) |
-| 02 | [Spacecraft Telemetry Anomaly Detection](projects/02_telemetry_anomaly/) | Flight operations (NASA SMAP/MSL) | 🔵 In progress (T1 of 5) |
+| 02 | [Spacecraft Telemetry Anomaly Detection](projects/02_telemetry_anomaly/) | Flight operations (NASA SMAP/MSL) | 🔵 In progress (T2 of 5) |
 | 03 | [CFD Icing Surrogate Model](projects/03_cfd_icing_surrogate/) | Aerodynamics | 🟡 Planned |
 | 04 | [Aviation Regulations RAG Assistant](projects/04_aviation_rag/) | LLMs for aviation compliance | 🟡 Planned |
 
