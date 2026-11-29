@@ -1,0 +1,4 @@
+spacecraft,channels,distinct_channels,anomaly_sequences,n_point,n_contextual,train_len_min,train_len_median,train_len_max,test_len_min,test_len_median,test_len_max,feature_widths,events_in_prefix,flagged_channels
+SMAP,55,54,69,43,26,312,2849.0,2881,4453,8307.0,8640,25,0,1
+MSL,27,27,36,19,17,439,2158.0,4308,1096,2277.0,6100,55,0,0
+ALL,82,81,105,62,43,312,2713.0,4308,1096,7895.5,8640,25 55,0,1

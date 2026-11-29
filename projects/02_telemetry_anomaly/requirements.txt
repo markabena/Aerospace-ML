@@ -1,0 +1,7 @@
+pandas==3.1.1
+numpy==2.4.6
+scikit-learn==1.9.1
+matplotlib==3.11.2
+# Download only (src/download.py). Not in the root requirements, so CI
+# stays light and never needs network access to Kaggle.
+kagglehub==1.0.3

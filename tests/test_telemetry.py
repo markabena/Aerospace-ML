@@ -1,0 +1,19 @@
+"""Runs the telemetry anomaly project's own test scripts against mock data."""
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+PROJECTS = Path(__file__).resolve().parents[1] / "projects"
+TELEMETRY = PROJECTS / "02_telemetry_anomaly"
+
+
+@pytest.mark.parametrize("script", ["test_data_loader.py", "test_evaluate.py", "test_summarise.py"])
+def test_telemetry_suite(script):
+    subprocess.run([sys.executable, "tests/make_mock_data.py"], cwd=TELEMETRY,
+                   check=True, capture_output=True)
+    result = subprocess.run([sys.executable, f"tests/{script}"], cwd=TELEMETRY,
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
+    assert "PASSED" in result.stdout
