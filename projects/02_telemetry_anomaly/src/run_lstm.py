@@ -31,7 +31,6 @@ import pandas as pd
 
 from src import config, data_loader, evaluate
 from src.dynamic_threshold import dynamic_threshold
-from src.lstm_forecaster import default_device, test_errors, train_forecaster
 from src.run_dynamic_baselines import flags_from_errors, score_label_row, summarise
 
 SEEDS = (0, 1, 2, 3, 4)
@@ -62,6 +61,10 @@ def _append_run(runs_path, row):
 def _train_missing(seeds, chans, spacecraft, data_dir, err_root, runs_path,
                    device, epochs):
     """Train every (seed, channel) with no saved error file, appending the log."""
+    # Imported here, not at the top, because torch is only needed for
+    # training: modules that reuse this file's helpers (e.g.
+    # run_causal_ablation) must import it without torch (CI has none).
+    from src.lstm_forecaster import default_device, test_errors, train_forecaster
     device = device or default_device()
     epochs = config.EPOCHS if epochs is None else epochs
     n = len(chans)
