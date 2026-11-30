@@ -120,7 +120,7 @@ The threshold is label-free, but it is **not causal**: it sees a little of the f
 - **Units.** These offsets are in error indices. Error index = test index − 250 (a fixed offset), so one error index is one test point.
 - **Start of the series.** The published smoothing fill replaces the first 250 smoothed errors with the mean of the first `2 × L_S` = 500 smoothed errors.
 
-The scores themselves, the LSTM errors, remain strictly causal. Only the thresholding step looks ahead, so these results are a "how well does the method work" figure, not a live-operations figure. A strictly causal threshold is a possible later ablation.
+The scores themselves, the LSTM errors, remain strictly causal. Only the thresholding step looks ahead, so these results are a "how well does the method work" figure, not a live-operations figure. The ablation below measures what that look-ahead is worth.
 
 ### Deviations from the published code
 Each is marked `# DEVIATION:` in the code (1, 4 and 5 in `src/dynamic_threshold.py`; 2, 3, 6, 7 and 8 in `src/lstm_forecaster.py`).
@@ -212,6 +212,41 @@ Rule: a label row counts if the same thing happens in all 3 seeds, read from [`r
 - **False alarm in every seed: 7 rows.** SMAP 5 (D-1, E-10, E-11, G-1, G-7). MSL 2 (F-4, F-7). F-4 and F-7 are on both lists.
 - **What it means.** MSL has 13 of the 19 always-missed rows from only 27 rows, which fits its lower recall (0.537 against 0.812 for SMAP). The false alarms are spread over a few channels and are small next to the misses. We have not looked into why each channel fails, so these are lists, not explanations.
 
+### Ablation: a strictly causal threshold
+**One change.** T3 used the published threshold, which peeks a little into the future (see the look-ahead bound). Here we keep everything else the same (the same saved LSTM errors, the same z-score scores, the same settings, the same alignment and scorer) and change only what the threshold may see.
+
+**The causal definition.** The flag at error point *k* (error index = test index − 250) is whatever the unchanged published threshold says about its newest point when it is only given the errors and values up to *k*. Nothing after *k* is used, so a live system could do this. Running that literally for every *k* is slow, so `src/causal_threshold.py` computes the same answer faster, and `tests/test_causal_threshold.py` checks it against the literal version at every *k* and checks that changing the future never changes an earlier flag. Labels are used for scoring only.
+
+Event-level precision, recall and F1 (mean ± std over 3 seeds for the LSTM; the z-score has one run) and point-wise F1. "Published" rows are the T3 numbers; "causal" rows are new.
+
+| Detector | Threshold | Spacecraft | Precision | Recall | F1 | Point F1 |
+|---|---|---|---|---|---|---|
+| LSTM (3 seeds) | published (T3) | SMAP | 0.820 ± 0.040 | 0.812 ± 0.014 | 0.816 ± 0.027 | 0.345 ± 0.008 |
+| LSTM (3 seeds) | causal | SMAP | 0.359 ± 0.024 | 0.821 ± 0.030 | 0.500 ± 0.029 | 0.187 ± 0.006 |
+| LSTM (3 seeds) | published (T3) | MSL | 0.869 ± 0.067 | 0.537 ± 0.016 | 0.663 ± 0.028 | 0.347 ± 0.026 |
+| LSTM (3 seeds) | causal | MSL | 0.341 ± 0.020 | 0.759 ± 0.016 | 0.470 ± 0.021 | 0.317 ± 0.006 |
+| LSTM (3 seeds) | published (T3) | All | 0.832 ± 0.038 | 0.717 ± 0.015 | 0.770 ± 0.024 | 0.346 ± 0.003 |
+| LSTM (3 seeds) | causal | All | 0.353 ± 0.010 | 0.800 ± 0.016 | 0.489 ± 0.012 | 0.211 ± 0.005 |
+| Rolling z-score | published (T3) | SMAP | 0.868 | 0.667 | 0.754 | 0.240 |
+| Rolling z-score | causal | SMAP | 0.279 | 0.667 | 0.393 | 0.116 |
+| Rolling z-score | published (T3) | MSL | 0.789 | 0.417 | 0.545 | 0.315 |
+| Rolling z-score | causal | MSL | 0.319 | 0.639 | 0.426 | 0.231 |
+| Rolling z-score | published (T3) | All | 0.847 | 0.581 | 0.689 | 0.251 |
+| Rolling z-score | causal | All | 0.291 | 0.657 | 0.404 | 0.136 |
+
+Pooled event counts, ALL: LSTM published TP 75.3, FP 15.3, FN 29.7; LSTM causal TP 84.0, FP 154.3, FN 21.0 (means over seeds). Z-score published TP 61, FP 11, FN 44; causal TP 69, FP 168, FN 36. Sources: [`results/t3_causal_summary.csv`](results/t3_causal_summary.csv) (causal; per-row detail in [`t3_causal_channels.csv`](results/t3_causal_channels.csv)), [`results/t3_lstm_summary.csv`](results/t3_lstm_summary.csv) and [`results/t3_dynamic_baselines_summary.csv`](results/t3_dynamic_baselines_summary.csv) (published).
+
+#### What the numbers say
+- **The look-ahead was worth a lot of F1.** For the LSTM, ALL F1 falls from 0.770 to 0.489; for the z-score, from 0.689 to 0.404. Both drops are far larger than the seed spread (std 0.024 and 0.012).
+- **Precision moves most.** LSTM ALL precision falls from 0.832 to 0.353 and false positives rise from 15.3 to 154.3 (about ten times). For the z-score, precision falls from 0.847 to 0.291 and false positives from 11 to 168.
+- **Recall does not fall; it rises.** LSTM ALL recall goes from 0.717 to 0.800 (MSL 0.537 to 0.759), and z-score from 0.581 to 0.657. The causal threshold finds more of the labelled events, but pays for it with many more false alarms. The committed counts show what happens, though not why inside the threshold: the causal version flags a similar number of points for the LSTM (21,988 to 23,728 per seed, against 25,231 to 27,220 published) but splits them into many more, shorter runs (342 to 360 predicted sequences per seed against 100 to 104, about 65 against 255 points each; z-score 318 against 91, while flagging about 10% more points). In event scoring each separate run outside a labelled window is one false positive, and more runs spread over the series overlap more labelled windows, so false positives and recall both rise. Point F1 also falls (0.346 to 0.211), so this is not only a counting effect. The recall gain is almost all MSL (LSTM MSL TP 19.3 to 27.3; z-score SMAP TP unchanged at 46). Counts are sums over the 82 label rows of `results/t3_causal_channels.csv` and the T3 channel CSVs. We have not traced why the threshold fragments.
+- **Ranking is unchanged.** Under both versions the LSTM scores a higher event F1 than the z-score (0.489 against 0.404 causal; 0.770 against 0.689 published).
+- **What this means for live use:** the published flags can be reproduced live only by waiting up to 70 points (up to error index 2,169 inside the first window of 2,100 errors) before deciding. Deciding at once, with no wait, cost about 0.28 event F1 here.
+
+**Runtime.** The full run (3 LSTM seeds plus the z-score, 81 channels each) took 667 s of Python runtime, 11 min 10 s wall time, on this machine (one measurement).
+
+Run: `python -m src.run_causal_ablation --seeds 0 1 2 --errors-dir <dir of saved t3_errors>`
+
 ## Approach
 1. Explore per-channel signals and the labelled anomaly windows (T1, done).
 2. Baseline: rolling z-score and Isolation Forest (T2, done).
@@ -238,10 +273,13 @@ python tests/test_run_baselines.py
 python tests/test_dynamic_threshold.py
 python tests/test_lstm_forecaster.py   # needs torch
 python tests/test_run_t3.py
+python tests/test_causal_threshold.py
+python tests/test_run_causal_ablation.py
 python -m src.run_baselines         # T2: scores every channel, rewrites the t2_* files in results/
 python -m src.run_dynamic_baselines  # T3: T2 scores through the dynamic threshold (22 s)
 python -m src.run_lstm --seeds 0 1 2 # T3: trains 81 channels x 3 seeds (hours; resumable, rerun the same command)
 python -m src.run_lstm --summarise-only  # rebuild the t3_lstm_* files from saved errors
+python -m src.run_causal_ablation --seeds 0 1 2  # T3 ablation: strictly causal threshold on the saved errors (about 11 min)
 python -m src.verify_threshold_port <authors run dir>  # T3 fidelity check; the dir is the authors' 2018-05-19_15.00.10 folder (needs their download)
 ```
 

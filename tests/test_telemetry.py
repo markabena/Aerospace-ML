@@ -11,7 +11,9 @@ TELEMETRY = PROJECTS / "02_telemetry_anomaly"
 
 @pytest.mark.parametrize("script", ["test_data_loader.py", "test_evaluate.py", "test_summarise.py",
                                     "test_baselines.py", "test_run_baselines.py",
-                                    "test_dynamic_threshold.py", "test_run_t3.py"])
+                                    "test_dynamic_threshold.py", "test_causal_threshold.py",
+                                    "test_run_causal_ablation.py",
+                                    "test_run_t3.py"])
 def test_telemetry_suite(script):
     subprocess.run([sys.executable, "tests/make_mock_data.py"], cwd=TELEMETRY,
                    check=True, capture_output=True)
