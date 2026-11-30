@@ -1,6 +1,6 @@
 # 02 · Spacecraft Telemetry Anomaly Detection
 
-**Status:** T1–T2 complete (data check, scoring rule, two fixed-threshold baselines). The deep model (T3 onwards) is not started.
+**Status:** T1–T3 complete (data check, scoring rule, two fixed-threshold baselines, LSTM forecaster with the Telemanom dynamic threshold). The autoencoder comparison and the final evaluation (T4 onwards) are not started.
 
 ## Problem
 Spacecraft send thousands of telemetry channels to ground. Operators can't watch every channel by eye, so faults hide in the noise until they escalate. An automated detector that learns normal behaviour and flags deviations lets operators react early.
@@ -86,7 +86,7 @@ Produced by `python -m src.run_baselines`. There are 82 label rows, scored by bo
 ### What the numbers say
 - **Both baselines catch many events but raise far too many false alarms.** On all 105 labelled events, the z-score finds 68 (recall 0.648) and the Isolation Forest finds 38 (recall 0.362). But precision is only 0.047 and 0.045, so F1 is 0.087 and 0.080. Roughly 95 of every 100 alarms are false.
 - **The raw flags are not grouped, so event-level false positives are high by construction.** A flag is simply `score > threshold` at one timestep. We do not merge nearby flags, wait for several in a row, or smooth anything. A noisy stretch with many short, separate bursts is therefore counted as many predicted events, each a separate false positive. T3 replaces this fixed rule with the dynamic threshold (smoothing, per-window threshold search, grouping and pruning), and puts the same scores through it, so the comparison isolates the thresholding.
-- **One channel dominates the z-score false positives, and the cause is a floored training threshold, not noise.** P-14 (MSL, test length 6100, one labelled event) alone contributes 865 of the 1382 z-score false positives (62.6%). The next three, G-1, T-3 and D-16, add 79, 47 and 44. Without P-14, z-score false positives fall from 1382 to 517, precision rises from 0.047 to 0.115, recall barely moves (0.648 to 0.644) and F1 goes from 0.087 to 0.195. The Isolation Forest has the same pattern: P-14 gives 423 of 803 false positives (52.7%), and without it precision is 0.089 and F1 0.142. P-14 is not "one noisy channel". Its training signal is almost flat (standard deviation 8.2e-5) and its test signal is not (standard deviation 0.72), a regime change of roughly 8700 times. In plain terms: the z-score divides by the recent spread, but never by less than `STD_FLOOR` (1e-3). P-14's training spread is below that floor, so every training window is floored (`train_floor_frac` = 1.00) and the training scores are just `|change| / 1e-3`. The threshold is the 99.9th percentile of those scores (0.331), so it is set on the scale of that tiny training wiggle. On the test array the spread is large, scores live on a different scale, and the fixed threshold is crossed again and again.
+- **One channel dominates the z-score false positives, and the cause is a floored training threshold, not noise.** P-14 (MSL, test length 6100, one labelled event) alone contributes 865 of the 1382 z-score false positives (62.6%). The next three, G-1, T-3 and D-16, add 79, 47 and 44. Without P-14, z-score false positives fall from 1382 to 517, precision rises from 0.047 to 0.115, recall barely moves (0.648 to 0.644) and F1 goes from 0.087 to 0.195. The Isolation Forest has the same pattern: P-14 gives 423 of 803 false positives (52.7%), and without it precision is 0.089 and F1 0.142. P-14 is not "one noisy channel". Its training signal is almost flat (standard deviation 8.2e-5) and its test signal is not (standard deviation 0.72), a regime change of roughly 8700 times (values from [`results/t3_channel_stats.csv`](results/t3_channel_stats.csv): `train_std` 8.2e-5, `test_std` 0.7157). In plain terms: the z-score divides by the recent spread, but never by less than `STD_FLOOR` (1e-3). P-14's training spread is below that floor, so every training window is floored (`train_floor_frac` = 1.00) and the training scores are just `|change| / 1e-3`. The threshold is the 99.9th percentile of those scores (0.331), so it is set on the scale of that tiny training wiggle. On the test array the spread is large, scores live on a different scale, and the fixed threshold is crossed again and again.
 - **P-14 is the biggest case of a wider pattern.** The channels CSV has a `train_floor_frac` column: the fraction of a channel's training z-score windows whose trailing standard deviation is below `STD_FLOOR` (the same value is stored on both methods' rows, since it describes the training signal, not the method). 24 of the 82 label rows have `train_floor_frac` above 0.5. 16 of those are the constant-training channels. The other 8 (P-14, D-16, D-5, A-5, D-3, D-4, G-3, A-8) are not constant, but are mostly floored, and they produce 954 of the 1382 z-score event false positives (69.0%); the 16 constant rows produce 1. So the thresholds on these channels are on a different scale from their test scores. We leave the settings fixed on purpose: changing `STD_FLOOR`, the threshold quantile or the window now would be tuning on test outcomes. This is a finding about the fixed rule, and a reason for the T3 dynamic threshold, not something to patch here.
 - **Constant-training channels do not behave like "any wiggle raises an alarm" at the event level.** 16 channels have a constant training signal. Their training z-scores are all 0, so the threshold is exactly 0. The comparison is strict (`>`), so a flat test stretch scores exactly 0 and is not flagged. Their test signals are mostly nearly flat (not all: see below), so a single level change produces one long burst of flags: it lasts until the 250-point window absorbs the step, then the score returns to 0. Take A-1: 251 flagged points form just 1 predicted sequence, and it overlaps the label. Result: across the 16 constant-training label rows the z-score has only 1 event-level false positive (against 1381 for the other 66 rows) and finds 20 of their 20 events, but it has 10219 point-wise false positives (49.3% of the 20741 point-wise total), because each long burst spills far beyond the label. The exceptions to "nearly flat" are D-12, with 7532 flagged points and 4928 point-wise false positives, and C-2, with 1801 flagged points and 1664 point-wise false positives (D-7 also flags 2000 points, but all inside its label). 13 of the 16 rows flag 1000 points or fewer. So event-level scoring hides this cost and point-wise scoring shows it. The Isolation Forest behaves differently here, because its threshold is not 0: on the same 16 rows it has 21 event false positives and 22 point-wise ones, and finds only 2 of the 20 events.
 - **The Isolation Forest is more cautious but misses more, and point-wise it is poor.** It flags 6908 points against 28337 for the z-score. Point-wise F1 is 0.014 against 0.163. Event-level F1 is close (0.080 against 0.087), but the two are not equal in what they do: the z-score finds more events, the forest raises fewer false ones.
@@ -95,29 +95,154 @@ Produced by `python -m src.run_baselines`. There are 82 label rows, scored by bo
 
 These baselines are a floor, not a verdict on the methods. They are fixed-threshold and ungrouped by design; T3 runs these same scores through the dynamic threshold, and then adds the LSTM forecaster.
 
+## LSTM + dynamic threshold (T3)
+T3 builds the deep model from the Telemanom paper (Hundman et al., 2018) in two parts: an LSTM that predicts the next value of a channel, and a **dynamic threshold** that decides which prediction errors are big enough to call an anomaly. Both are ported from the authors' published design. Labels are used for scoring only; no setting was chosen by looking at test labels.
+
+### How forecasting-error detection works
+An LSTM is a neural network that reads a sequence in order and remembers what came before. Ours is two stacked LSTM layers of 80 units. For each channel it is trained on that channel's **train** array only (assumed normal), to read the last 250 timesteps (the value plus the command flags) and predict the next value. On normal data the prediction is close. When the spacecraft does something the model never saw, the prediction misses, and the absolute **error** jumps. That error series is the anomaly score.
+
+The scores are strictly causal: the prediction for test index *t* uses only `test[t-250:t]`, and a test checks that rewriting everything from *t* onwards leaves earlier errors unchanged. The error series has one value per scorable point, `n_test - 250`, so it lines up with the T2 scores. We train one network per channel and seed (P-2 is trained once and scored against both of its label rows; T-10 has no labels and is skipped).
+
+### The dynamic threshold, in plain terms
+T2 used one fixed cut-off per channel. The dynamic threshold instead looks at a recent stretch of errors and asks which cut-off best separates a few unusual errors from the rest. It uses no labels. Steps:
+1. **Smoothing.** Raw errors are noisy, so they are smoothed with an exponentially weighted moving average (recent errors count more). The smoothed value at *t* uses only errors up to *t*.
+2. **A threshold per window.** The errors are processed in windows of 2,100 (30 batches of 70) that slide forward one batch at a time. In each window the candidate thresholds are `mean + z × std` for z from 2.5 to 11.5. The score rewards a threshold that lowers the window's mean and spread a lot when its points are removed, and penalises flagging many points or many separate stretches.
+3. **Buffer and grouping.** Each flagged point is widened by 100 neighbours on each side, and touching points are merged into one sequence. A group of a single point is dropped.
+4. **Pruning.** Sequences are ranked by their peak error. Working down, a sequence survives only if its peak is at least 13% above the next one (or above the largest normal error). This removes sequences barely more unusual than ordinary noise.
+5. **Inverse pass.** Steps 2-4 are repeated on errors flipped around their mean, so unusually *small* errors are caught too.
+
+Two scale checks stop tiny errors on a flat channel from being flagged.
+
+### The look-ahead bound
+The threshold is label-free, but it is **not causal**: it sees a little of the future of the error series. This follows from the published algorithm, and we deliberately built it as published. The bound, derived from the port:
+- **After the first window** (error index k >= 2,100), a flag at k can depend on errors up to k + 70 (`BATCH_SIZE`). The project-wide figure `BATCH_SIZE + ERROR_BUFFER` = 170 is a conservative upper bound, and the tests check offset 171 as well as the tight 71.
+- **Inside the first window** (the first `BATCH_SIZE × WINDOW_SIZE` = 2,100 errors) the threshold sees the whole window. A flag at error index k < 2,100 can depend on errors up to index 2,169: the single-point rule means index 2,099 depends on whether 2,100 is flagged, and 2,100 is judged by the next window (see the docstring at the top of `src/dynamic_threshold.py`).
+- **Units.** These offsets are in error indices. Error index = test index − 250 (a fixed offset), so one error index is one test point.
+- **Start of the series.** The published smoothing fill replaces the first 250 smoothed errors with the mean of the first `2 × L_S` = 500 smoothed errors.
+
+The scores themselves, the LSTM errors, remain strictly causal. Only the thresholding step looks ahead, so these results are a "how well does the method work" figure, not a live-operations figure. A strictly causal threshold is a possible later ablation.
+
+### Deviations from the published code
+Each is marked `# DEVIATION:` in the code (1, 4 and 5 in `src/dynamic_threshold.py`; 2, 3, 6, 7 and 8 in `src/lstm_forecaster.py`).
+1. **No C-2 special case.** The published `errors.py` skips the start-of-series fill for channel C-2 only ("anomaly occurs early in window"). That is a rule chosen with knowledge of the test labels, so we apply the general rule to every channel.
+2. **Time-ordered validation split.** The published code shuffles the training windows before Keras takes the last 20% as validation. We hold out the last 20% of training windows in time order.
+3. **Errors for every scorable point.** The published error series drops the last 10 test points (`n_test - 260`). We keep every point from index 250 (`n_test - 250`), matching the T2 scores. Because our series is 10 points longer, the series-length cut-offs that decide how many early errors are ignored (2,500 and 1,800 errors) are crossed 10 test points earlier than in the published code.
+4. **Zero-variance guard.** If a window's smoothed errors have mean 0 or standard deviation 0, that window yields no anomalies. The published code would divide by zero. The guard catches windows whose errors are exactly constant; near-constant windows (standard deviation only rounding noise) are not caught by it and follow the published path.
+5. **Short series.** If the error series is shorter than one batch (70), we return no flags. The published check never fires and would run one window over it. No real channel is that short.
+6. **Restore the best weights.** Keras' `EarlyStopping` keeps the last epoch's weights by default. We restore the epoch with the best validation loss.
+7. **Validation fallback.** If a channel had too few windows for a validation set, we would monitor the training windows. This guard never triggers on real channels.
+8. **PyTorch, not Keras.** Weight initialisation and Adam's defaults differ slightly, so results are not bit-comparable with the published run.
+
+### Port notes (not deviations)
+These are small changes forced by numpy or by our interface. Each is marked `# PORT NOTE:` in `src/dynamic_threshold.py`. None changes a result on real data.
+- **1-D statistics.** The scale-check statistics use the 1-D telemetry value, where the published code uses a 2-D array. Re-running with the 2-D statistics changed no sequence on any of the 82 label rows (measured once during development, not by a committed script).
+- **Empty "normal" set.** If every point of a tiny window is flagged, the published code crashes taking the maximum of nothing. We use 0.0, so pruning keeps the sequences.
+- **Integer indices.** `np.delete` gets integer indices, because current numpy refuses floats.
+- **Start fill length.** We write `[mean] * len(e_s[:l_s])` where the published code writes `* l_s`. They differ only for a series shorter than 250.
+- **No normalized error, no `np.save`.** The published "normalized prediction error" is only logged, so we skip it. The saved smoothed errors are returned instead of written to a file.
+- **`+l_s` shift.** The published code adds 250 to every sequence to get test indices. Our caller does that.
+- **`merge_scores`.** It is not ported: its result is thrown away in the published code.
+- **Scores.** The published scores are per window group. Ours is per final sequence (the largest group score inside it).
+
+### Does our port match the authors' run? (fidelity check)
+The authors released the saved output of their 2018 run (predictions and the log). As a check only (nothing else uses them), we took their saved predictions, computed the errors ourselves, fed them through our dynamic threshold and counted events with our scorer. Source: [`results/t3_threshold_port_check.csv`](results/t3_threshold_port_check.csv).
+
+| | TP | FP | FN |
+|---|---|---|---|
+| Ours (published algorithm plus deviations) | 86 | 13 | 19 |
+| Published 2018 run | 84 | 11 | 21 |
+
+**76 of 82 label rows match exactly.** The six that differ:
+- **C-2** is deviation 1. With the published C-2 special case applied (no start fill, for C-2 only) our port gives the published result (1/0/1). Columns `pubfill_*` and `pubfill_match`: 77 of 82 rows match.
+- **P-1, E-12, E-13, G-3, T-1** are explained by a code version difference. The authors' run is from 2018-05-19, but the code we ported is the later rewrite. A one-batch offset in how earlier anomalies are excluded from the "largest normal error" (`non_anom_max`) was fixed upstream in commit `bbcb775` (2019-02-10). The bug is present in the first public commit, `b0f3216`; the exact code the authors ran in 2018 is not public. The script has a switch (`legacy_offset=True`, off by default) that puts the bug back. Columns `legacy_*` and `legacy_match`: 81 of 82 rows match (everything except C-2). With the bug back and the C-2 special case too (`legacy_pubfill_match`), all 82 match.
+- The smoothed errors match the authors' saved ones (tolerance 1e-9) on 81 of 82 label rows (`smoothed_match`); the exception is C-2.
+
+The commit hashes and dates above come from reading the upstream repository during development; the script does not check them.
+
+### Results
+Event-level precision, recall and F1, summed over each spacecraft's channels. The LSTM row is the **mean ± standard deviation over 3 seeds** (sample std, `ddof=1`); the mean F1 is the mean of the per-seed F1 values, not the F1 of the mean counts. Sources: [`results/t2_baselines_summary.csv`](results/t2_baselines_summary.csv) (fixed), [`results/t3_dynamic_baselines_summary.csv`](results/t3_dynamic_baselines_summary.csv) (T2 scores through the dynamic threshold), [`results/t3_lstm_summary.csv`](results/t3_lstm_summary.csv) (LSTM; per-run detail in [`t3_lstm_channels.csv`](results/t3_lstm_channels.csv) and [`t3_lstm_runs.csv`](results/t3_lstm_runs.csv)).
+
+| Detector | Threshold | Spacecraft | Precision | Recall | F1 |
+|---|---|---|---|---|---|
+| Rolling z-score | fixed (T2) | SMAP | 0.104 | 0.725 | 0.181 |
+| Rolling z-score | fixed (T2) | MSL | 0.019 | 0.500 | 0.036 |
+| Rolling z-score | fixed (T2) | All | 0.047 | 0.648 | 0.087 |
+| Isolation Forest | fixed (T2) | SMAP | 0.086 | 0.333 | 0.136 |
+| Isolation Forest | fixed (T2) | MSL | 0.026 | 0.417 | 0.049 |
+| Isolation Forest | fixed (T2) | All | 0.045 | 0.362 | 0.080 |
+| Rolling z-score | dynamic | SMAP | 0.868 | 0.667 | 0.754 |
+| Rolling z-score | dynamic | MSL | 0.789 | 0.417 | 0.545 |
+| Rolling z-score | dynamic | All | 0.847 | 0.581 | 0.689 |
+| Isolation Forest | dynamic | SMAP | 1.000 | 0.101 | 0.184 |
+| Isolation Forest | dynamic | MSL | 0.750 | 0.083 | 0.150 |
+| Isolation Forest | dynamic | All | 0.909 | 0.095 | 0.172 |
+| LSTM (3 seeds) | dynamic | SMAP | 0.820 ± 0.040 | 0.812 ± 0.014 | 0.816 ± 0.027 |
+| LSTM (3 seeds) | dynamic | MSL | 0.869 ± 0.067 | 0.537 ± 0.016 | 0.663 ± 0.028 |
+| LSTM (3 seeds) | dynamic | All | 0.832 ± 0.038 | 0.717 ± 0.015 | 0.770 ± 0.024 |
+
+Pooled event counts, ALL, mean over seeds: TP 75.3, FP 15.3, FN 29.7 (out of 105 labelled events). Point-wise F1 (the stricter view), ALL: fixed z-score 0.163, dynamic z-score 0.251, LSTM 0.346 ± 0.003.
+
+![Example: P-1, LSTM error, labels and dynamic-threshold flags](results/t3_example.png)
+
+The plot shows channel P-1, seed 0 (event counts for that row: 2 TP, 1 FP, 1 FN): the test signal, the smoothed LSTM error, the labelled anomalies and the flags.
+
+**Seeds: 3, not 5.** The plan's default was 5 seeds. The projection for 5 seeds (a projection, not a measurement) was about 4.6 hours, over the plan's 3-hour rule, so we used 3, which the spec allows. The full run was 243 trainings (3 seeds × 81 channels) and the runs log records 10,847 seconds of training time in total (about 181 minutes).
+
+Produced by `python -m src.run_dynamic_baselines` (22 s, measured once on this machine, development log) and `python -m src.run_lstm --seeds 0 1 2`. The per-seed error arrays are saved under `data/processed/t3_errors` (not committed). In the full run, "Mean of empty slice" RuntimeWarnings came from one window of one run only (seed 1, channel D-13, window 36; found during development, not logged in a committed file). That window flags nothing (its largest smoothed error, 0.024, is below the 0.05 scale check). It is a near-constant window whose standard deviation is only floating-point rounding noise (not exactly 0, so the zero-variance guard does not catch them). There the candidate threshold rounds back to the mean, every error is at or above it, and the average of the empty remainder is NaN. A NaN candidate is never selected (the published code behaves the same way).
+
+The summary has an `n_label_rows` column (label rows scored per seed: 82 for ALL, because P-2 has two label rows; 55 SMAP, 27 MSL). A run prints a WARNING if the seeds on disk cover different channels.
+
+Training on Apple's `mps` device is not bit-reproducible, so a (seed, channel) that is resumed or rerun may differ slightly. Reproducibility on CPU is tested.
+
+### What the numbers say
+- **Most of the gain over T2 comes from the threshold, not the scorer.** Putting the same rolling z-score scores through the dynamic threshold lifts ALL F1 from 0.087 to 0.689, mostly through precision (0.047 to 0.847): the false positives drop from 1382 to 11 while recall falls from 0.648 to 0.581. Swapping the scorer for the LSTM then lifts F1 from 0.689 to 0.770, mainly through recall (0.581 to 0.717) at similar precision (0.847 to 0.832). So, on this data, grouping, pruning and a per-window threshold matter more than the LSTM.
+- **The LSTM is still better than the baselines under the same threshold.** It beats the dynamic z-score on F1 for SMAP (0.816 against 0.754) and MSL (0.663 against 0.545), and on point-wise F1 (0.346 against 0.251). The comparison is fair only in this sense: the thresholds are identical, but the LSTM is trained per channel and the z-score is not.
+- **The Isolation Forest barely benefits, and this is a caveat about the pairing, not about the forest.** Under the dynamic threshold it has precision 0.909 but recall 0.095 (F1 0.172, up from 0.080). Its scores never approach zero, which defeats the threshold's relative 13% pruning, and the threshold's two scale checks are inactive for both baselines. A label-free shift of the forest's scores was examined but **not adopted**: choosing it after seeing the results would be tuning on test labels. So read the forest's row as "scored with a threshold that was not built for its scores".
+- **Constant-training channels.** 16 channels have `train_min == train_max` in `t3_channel_stats.csv`. An LSTM has nothing to learn from a constant training signal, so on the 16 label rows of these channels the LSTM finds 14, 14 and 15 of the 20 events (seeds 0, 1, 2) with no false positives, and the dynamic z-score finds 16 of 20 with 1 false positive (from `t3_lstm_channels.csv` and `t3_dynamic_baselines_channels.csv`). The zero-variance guard (deviation 4) only catches windows whose errors are exactly constant.
+- **P-14 is no longer the problem.** Under the T2 fixed threshold P-14 produced 865 of the z-score's 1382 false positives. Under the dynamic threshold, both the z-score and the LSTM (all three seeds) get 1 TP and 0 FP on P-14.
+- **Seed spread is small compared with the gaps above.** ALL F1 over the three seeds is 0.758, 0.755 and 0.798 (mean 0.770, std 0.024); SMAP std 0.027 and MSL std 0.028. The 0.081 gain over the dynamic z-score is more than three times that std, but with only 3 seeds the std itself is a rough estimate, so treat small differences (a few hundredths) as noise.
+- **MSL is harder than SMAP for the LSTM**: F1 0.663 against 0.816, mainly through recall (0.537 against 0.812).
+- **Where the LSTM fails.** See the next subsection.
+- **Published numbers.** Comparison with published benchmark results is left to T5.
+
+### Where the LSTM fails
+Rule: a label row counts if the same thing happens in all 3 seeds, read from [`results/t3_lstm_channels.csv`](results/t3_lstm_channels.csv) (`fn > 0` for missed events, `fp > 0` for false alarms). There are 82 label rows: 55 SMAP, 27 MSL.
+- **Missed at least one event in every seed: 19 rows.** SMAP 6 (D-5, D-8, E-13, F-1, F-3, P-1). MSL 13 (C-1, C-2, D-14, D-15, F-4, F-7, M-1, M-2, P-11, P-15, T-13, T-4, T-9).
+- **Found no event at all in any seed: 13 of those 19 rows.** SMAP 4 (D-5, D-8, F-1, F-3). MSL 9 (C-2, D-15, F-4, M-1, M-2, P-15, T-13, T-4, T-9).
+- **False alarm in every seed: 7 rows.** SMAP 5 (D-1, E-10, E-11, G-1, G-7). MSL 2 (F-4, F-7). F-4 and F-7 are on both lists.
+- **What it means.** MSL has 13 of the 19 always-missed rows from only 27 rows, which fits its lower recall (0.537 against 0.812 for SMAP). The false alarms are spread over a few channels and are small next to the misses. We have not looked into why each channel fails, so these are lists, not explanations.
+
 ## Approach
 1. Explore per-channel signals and the labelled anomaly windows (T1, done).
 2. Baseline: rolling z-score and Isolation Forest (T2, done).
-3. Deep model: LSTM forecaster, with anomalies flagged when prediction error is high (dynamic thresholding), plus an autoencoder comparison.
+3. Deep model: LSTM forecaster, with anomalies flagged when prediction error is high (dynamic thresholding) (T3, done), plus an autoencoder comparison (T4).
 4. Evaluate: precision, recall and F1 at the event level.
 
 ## Results
-T1 produces data facts (see the data table above). T2 baseline results are in the [Baselines (T2)](#baselines-t2) section. Results for T3 onwards: _to be added._
+T1 produces data facts (see the data table above). T2 baseline results are in the [Baselines (T2)](#baselines-t2) section. T3 results (LSTM + dynamic threshold, with the comparison table) are in [LSTM + dynamic threshold (T3)](#lstm--dynamic-threshold-t3): event-level F1 over all 105 events is 0.770 ± 0.024 for the LSTM (3 seeds), against 0.087 for the T2 fixed z-score and 0.689 for the z-score under the same dynamic threshold. Results for T4 onwards: _to be added._
 
 ## Run
 From this folder (`projects/02_telemetry_anomaly`), with the repo's `.venv` active:
 
 ```
-pip install -r requirements.txt       # kagglehub, for the download only
+pip install -r requirements.txt       # kagglehub for the download; torch for T3 (LSTM only)
 python -m src.download                # copies the data into data/raw/ (no Kaggle account needed)
 python -m src.summarise_data          # T1: rewrites the t1_* files in results/
+python -m src.channel_stats           # T3: per-channel train/test statistics (t3_channel_stats.csv)
 python tests/make_mock_data.py        # tiny fake data for the tests
 python tests/test_data_loader.py
 python tests/test_evaluate.py
 python tests/test_summarise.py
 python tests/test_baselines.py
 python tests/test_run_baselines.py
+python tests/test_dynamic_threshold.py
+python tests/test_lstm_forecaster.py   # needs torch
+python tests/test_run_t3.py
 python -m src.run_baselines         # T2: scores every channel, rewrites the t2_* files in results/
+python -m src.run_dynamic_baselines  # T3: T2 scores through the dynamic threshold (22 s)
+python -m src.run_lstm --seeds 0 1 2 # T3: trains 81 channels x 3 seeds (hours; resumable, rerun the same command)
+python -m src.run_lstm --summarise-only  # rebuild the t3_lstm_* files from saved errors
+python -m src.verify_threshold_port <authors run dir>  # T3 fidelity check; the dir is the authors' 2018-05-19_15.00.10 folder (needs their download)
 ```
 
-From the repo root, `python -m pytest -q` runs all of the above through `tests/test_telemetry.py`.
+From the repo root, `python -m pytest -q` runs all of the above through `tests/test_telemetry.py`. The LSTM test is skipped when torch is not installed (as in CI).

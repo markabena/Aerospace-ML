@@ -10,7 +10,8 @@ TELEMETRY = PROJECTS / "02_telemetry_anomaly"
 
 
 @pytest.mark.parametrize("script", ["test_data_loader.py", "test_evaluate.py", "test_summarise.py",
-                                    "test_baselines.py", "test_run_baselines.py"])
+                                    "test_baselines.py", "test_run_baselines.py",
+                                    "test_dynamic_threshold.py", "test_run_t3.py"])
 def test_telemetry_suite(script):
     subprocess.run([sys.executable, "tests/make_mock_data.py"], cwd=TELEMETRY,
                    check=True, capture_output=True)
@@ -18,3 +19,12 @@ def test_telemetry_suite(script):
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
     assert "PASSED" in result.stdout
+
+
+def test_lstm_forecaster_suite():
+    # Needs torch, which is not in the root requirements: skip rather than fail.
+    pytest.importorskip("torch")
+    result = subprocess.run([sys.executable, "tests/test_lstm_forecaster.py"], cwd=TELEMETRY,
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
+    assert "ALL LSTM FORECASTER TESTS PASSED" in result.stdout

@@ -5,3 +5,5 @@ matplotlib==3.11.2
 # Download only (src/download.py). Not in the root requirements, so CI
 # stays light and never needs network access to Kaggle.
 kagglehub==1.0.3
+# PyTorch: needed for T3/T4 only (src/lstm_forecaster.py); not in the root requirements.
+torch==2.15.0

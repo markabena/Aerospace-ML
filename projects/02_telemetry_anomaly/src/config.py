@@ -52,3 +52,21 @@ IF_N_ESTIMATORS = 100     # scikit-learn's own default; enough trees for a stabl
 IF_SEED = 0               # Fixed seed so every run gives identical scores.
 THRESHOLD_QUANTILE = 0.999  # Flag roughly the top 0.1% of training scores as anomalous.
 STD_FLOOR = 1e-3          # Stops division by ~0 when a window is flat; small vs. typical normalised telemetry spread.
+
+# --- Telemanom LSTM + dynamic threshold settings (T3) ---------------------
+# Every value below is copied from the authors' 2018 run log
+# (data/2018-05-19_15.00.10/params.log in the published run folder) and
+# matches their config.yaml. None is tuned here.
+L_S = SCORE_WINDOW        # params.log l_s: 250 past points in each input window.
+LAYERS = (80, 80)         # params.log layers: [80, 80], two stacked LSTM layers.
+DROPOUT = 0.3             # params.log dropout: 0.3.
+LSTM_BATCH_SIZE = 64      # params.log lstm_batch_size: 64 training windows per step.
+EPOCHS = 35               # params.log epochs: 35 (upper limit; early stopping usually ends sooner).
+PATIENCE = 10             # params.log patience: 10 epochs without improvement stops training.
+MIN_DELTA = 0.0003        # params.log min_delta: 0.0003, the smallest loss drop that counts.
+VALIDATION_SPLIT = 0.2    # params.log validation_split: 0.2 of training windows held out.
+BATCH_SIZE = 70           # params.log batch_size: 70 errors per threshold batch (not the LSTM batch).
+WINDOW_SIZE = 30          # params.log window_size: 30 batches per threshold window (2,100 errors).
+SMOOTHING_PERC = 0.05     # params.log smoothing_perc: 0.05, so the EWMA span is int(70*30*0.05) = 105.
+ERROR_BUFFER = 100        # params.log error_buffer: 100 neighbours flagged on each side of an error.
+P = 0.13                  # params.log p: 0.13, minimum relative drop between peaks when pruning.
