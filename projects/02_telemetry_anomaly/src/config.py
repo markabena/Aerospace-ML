@@ -70,3 +70,8 @@ WINDOW_SIZE = 30          # params.log window_size: 30 batches per threshold win
 SMOOTHING_PERC = 0.05     # params.log smoothing_perc: 0.05, so the EWMA span is int(70*30*0.05) = 105.
 ERROR_BUFFER = 100        # params.log error_buffer: 100 neighbours flagged on each side of an error.
 P = 0.13                  # params.log p: 0.13, minimum relative drop between peaks when pruning.
+
+# --- LSTM autoencoder settings (T4) ---------------------------------------
+# Our choice, equal to the forecaster's l_s so both LSTM methods have the
+# same unscorable prefix. Everything else reuses the T3 settings above.
+AE_WINDOW = SCORE_WINDOW

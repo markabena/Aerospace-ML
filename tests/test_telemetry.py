@@ -13,7 +13,8 @@ TELEMETRY = PROJECTS / "02_telemetry_anomaly"
                                     "test_baselines.py", "test_run_baselines.py",
                                     "test_dynamic_threshold.py", "test_causal_threshold.py",
                                     "test_run_causal_ablation.py",
-                                    "test_run_t3.py"])
+                                    "test_run_t3.py", "test_run_t4.py",
+                                    "test_compare_methods.py"])
 def test_telemetry_suite(script):
     subprocess.run([sys.executable, "tests/make_mock_data.py"], cwd=TELEMETRY,
                    check=True, capture_output=True)
@@ -30,3 +31,19 @@ def test_lstm_forecaster_suite():
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
     assert "ALL LSTM FORECASTER TESTS PASSED" in result.stdout
+
+
+def test_lstm_autoencoder_suite():
+    pytest.importorskip("torch")
+    result = subprocess.run([sys.executable, "tests/test_lstm_autoencoder.py"], cwd=TELEMETRY,
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
+    assert "ALL LSTM AUTOENCODER TESTS PASSED" in result.stdout
+
+
+def test_training_suite():
+    pytest.importorskip("torch")
+    result = subprocess.run([sys.executable, "tests/test_training.py"], cwd=TELEMETRY,
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
+    assert "ALL TRAINING TESTS PASSED" in result.stdout

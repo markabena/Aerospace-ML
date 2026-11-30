@@ -247,14 +247,99 @@ Pooled event counts, ALL: LSTM published TP 75.3, FP 15.3, FN 29.7; LSTM causal 
 
 Run: `python -m src.run_causal_ablation --seeds 0 1 2 --errors-dir <dir of saved t3_errors>`
 
+## LSTM autoencoder (T4)
+The fourth detector. It uses the same published dynamic threshold and the same scorer as the T3 LSTM. Only the source of the error changes.
+
+### How reconstruction-error detection works
+The T3 forecaster *predicts* the next value and calls a big prediction miss suspicious. An autoencoder *copies* instead. It reads a window of 250 points, squeezes it into one short summary (80 numbers, the "code"), and then tries to rebuild the window from that summary alone. It is trained only on the training part of each channel, which is treated as normal. The idea: the summary learns what normal looks like, so normal windows are rebuilt well and unusual ones badly. A big rebuild error becomes the anomaly score.
+
+**The score rule.** The score at test index *t* is `|x̂_t − test[t, 0]|`: the rebuild error of the **last** point of the window `test[t-249 : t+1]`, value column only. This gives one score per time point, placed at the right time like the forecaster's. **Causality:** the score at *t* uses `test[t]` and the 249 points before it, and nothing later. One difference from the forecaster: the forecaster never sees `test[t]` before scoring it, but the autoencoder does, because rebuilding a point needs that point as input. The first 250 test points have no full window, so they get no score. That is the same prefix as T3, so the errors line up with the threshold exactly as T3's did (error *i* ↔ test index 250 + *i*). `tests/test_lstm_autoencoder.py` checks that changing a point after *t* never changes the score at *t*. It also checks that changing a point inside the window does change it.
+
+### Design choices (fixed before any T4 result)
+These were set in the plan before the first run, and none was changed after seeing results:
+- **Window 250** (= the T3 scoring window), so both LSTM methods have the same unscorable prefix.
+- **Last point, not the window mean.** A window-mean error was considered and not used. It would spread one anomaly over the next 250 scores.
+- **Model.** The encoder is an `LSTM(n_cols → 80)` that reads the value and command columns; its last hidden state is the code. Then Dropout 0.3. The code is repeated 250 times and fed to a decoder `LSTM(80 → 80)`, and a `Linear(80 → 1)` per step rebuilds the value column. That is two LSTM layers of 80 units over 250 steps, as in the forecaster, so training cost is comparable.
+- **Training: the same as T3**, through one shared loop (`src/training.py`): Adam, mean squared error, batch 64, at most 35 epochs, early stopping with patience 10, the last 20% of the training windows held out in time order, and the best weights restored. 3 seeds (0, 1, 2).
+
+**Where the idea comes from.** Malhotra et al., "LSTM-based Encoder-Decoder for Multi-sensor Anomaly Detection" (EncDec-AD), ICML 2016 Anomaly Detection Workshop, <https://arxiv.org/abs/1607.00148>. We borrow the idea: train an LSTM encoder-decoder on normal data and use the rebuild error as the score. This is **not a reproduction** of that paper. Differences:
+- no teacher forcing (our decoder only ever sees the repeated code);
+- no reverse-order decoding;
+- only the value column is rebuilt (the command columns are inputs only);
+- a fixed score rule (last-point absolute error) instead of their Gaussian likelihood fitted on a validation set.
+
+### Results: all four methods
+Event-level precision, recall and F1, and point-wise F1. The seeded rows are the **mean ± sample std over 3 seeds**, and F1 is the mean of the per-seed F1 values. The T2 baselines are deterministic and have one run each. Source: [`results/t4_comparison.csv`](results/t4_comparison.csv), built by `src/compare_methods.py` from the committed summaries. The autoencoder's own files are [`t4_ae_summary.csv`](results/t4_ae_summary.csv), [`t4_ae_channels.csv`](results/t4_ae_channels.csv) and [`t4_ae_runs.csv`](results/t4_ae_runs.csv).
+
+| Detector | Threshold | Spacecraft | Precision | Recall | F1 | Point F1 |
+|---|---|---|---|---|---|---|
+| Rolling z-score | fixed (T2) | SMAP | 0.104 | 0.725 | 0.181 | 0.173 |
+| Rolling z-score | fixed (T2) | MSL | 0.019 | 0.500 | 0.036 | 0.118 |
+| Rolling z-score | fixed (T2) | All | 0.047 | 0.648 | 0.087 | 0.163 |
+| Isolation Forest | fixed (T2) | SMAP | 0.086 | 0.333 | 0.136 | 0.005 |
+| Isolation Forest | fixed (T2) | MSL | 0.026 | 0.417 | 0.049 | 0.049 |
+| Isolation Forest | fixed (T2) | All | 0.045 | 0.362 | 0.080 | 0.014 |
+| Rolling z-score | dynamic | SMAP | 0.868 | 0.667 | 0.754 | 0.240 |
+| Rolling z-score | dynamic | MSL | 0.789 | 0.417 | 0.545 | 0.315 |
+| Rolling z-score | dynamic | All | 0.847 | 0.581 | 0.689 | 0.251 |
+| Isolation Forest | dynamic | SMAP | 1.000 | 0.101 | 0.184 | 0.046 |
+| Isolation Forest | dynamic | MSL | 0.750 | 0.083 | 0.150 | 0.086 |
+| Isolation Forest | dynamic | All | 0.909 | 0.095 | 0.172 | 0.051 |
+| LSTM forecaster (3 seeds) | dynamic | SMAP | 0.820 ± 0.040 | 0.812 ± 0.014 | 0.816 ± 0.027 | 0.345 ± 0.008 |
+| LSTM forecaster (3 seeds) | dynamic | MSL | 0.869 ± 0.067 | 0.537 ± 0.016 | 0.663 ± 0.028 | 0.347 ± 0.026 |
+| LSTM forecaster (3 seeds) | dynamic | All | 0.832 ± 0.038 | 0.717 ± 0.015 | 0.770 ± 0.024 | 0.346 ± 0.003 |
+| LSTM autoencoder (3 seeds) | dynamic | SMAP | 0.776 ± 0.015 | 0.618 ± 0.017 | 0.688 ± 0.011 | 0.318 ± 0.019 |
+| LSTM autoencoder (3 seeds) | dynamic | MSL | 0.823 ± 0.044 | 0.380 ± 0.016 | 0.519 ± 0.009 | 0.294 ± 0.012 |
+| LSTM autoencoder (3 seeds) | dynamic | All | 0.786 ± 0.017 | 0.537 ± 0.005 | 0.638 ± 0.008 | 0.315 ± 0.015 |
+
+Pooled event counts, ALL (out of 105 labelled events; means over seeds for the LSTMs): autoencoder TP 56.3, FP 15.3, FN 48.7. Forecaster TP 75.3, FP 15.3, FN 29.7. Dynamic z-score TP 61, FP 11, FN 44.
+
+![Example: P-1, autoencoder error, labels and dynamic-threshold flags](results/t4_example.png)
+
+The plot shows channel P-1, seed 0, the same channel as the T3 plot. The autoencoder flags nothing here: 0 TP, 0 FP, 3 FN (from `t4_ae_channels.csv`). In the third labelled window, where the signal goes flat, the rebuild error *falls* instead of rising. A flat stretch is easy to rebuild. This is one channel and one seed, an illustration and not an explanation of the overall result.
+
+### What the numbers say
+- **The autoencoder is clearly worse than the forecaster.** ALL event F1 is 0.638 against 0.770. The gap (0.132) is many times either seed std (0.008 and 0.024). Almost all of it is recall, 0.537 against 0.717 (TP 56.3 against 75.3). False positives are the same (15.3), and precision is a little lower (0.786 against 0.832). The pattern holds on both spacecraft: SMAP F1 0.688 against 0.816, and MSL 0.519 against 0.663.
+- **It is also below the dynamic z-score on event F1**: 0.638 against 0.689 for ALL (SMAP 0.688 against 0.754, MSL 0.519 against 0.545). Under this threshold, a trained per-channel autoencoder does worse at finding events than a rolling z-score that is not trained at all.
+- **On point-wise F1 the ranking is mixed.** The autoencoder beats the dynamic z-score on ALL (0.315 against 0.251) and SMAP (0.318 against 0.240). It loses on MSL (0.294 against 0.315), and it is below the forecaster everywhere (ALL 0.346).
+- **Its misses include all of the forecaster's.** All 19 label rows on which the forecaster misses at least one event in every seed are also rows on which the autoencoder misses at least one event in every seed, and the autoencoder adds 15 more such rows (see the next subsection). This is a row-level statement: the CSVs count hits per label row, not per event, so on rows where both models find some of the events (D-14 and P-11 each have 2 events, and each model finds 1 in every seed) the files cannot say whether it is the same event.
+- **Constant-training channels.** On the 16 label rows whose channel has `train_min == train_max`, the autoencoder finds 13 of the 20 events in every seed, with no false positives. That is against 14, 14 and 15 for the forecaster, and 16 with 1 FP for the dynamic z-score (`t4_ae_channels.csv`, the T3 channel CSVs, `t3_channel_stats.csv`).
+- **The seeds agree closely.** ALL F1 is 0.640, 0.644 and 0.629 (std 0.008), the tightest spread of the seeded rows.
+- **Training length.** 51 of the 243 autoencoder trainings hit the 35-epoch cap, against 37 of 243 for the forecaster (`t4_ae_runs.csv`, `t3_lstm_runs.csv`), so some models may still have been improving. The settings were fixed in advance and copied from T3. We did not raise the cap after seeing results, because that would be tuning against the test score.
+- **What we have not done:** we have not tested *why* the autoencoder misses more. One candidate is that it rebuilds unusual but simple shapes (such as the flat stretch in the plot) too well. Others are the score rule, the window length, or the training length. Each would need its own fixed-in-advance experiment.
+- **The threshold still looks ahead.** These rows use the published dynamic threshold, which peeks up to 70 points into the future (see the T3 ablation). The strictly causal comparison was run for the forecaster and the z-score only, not repeated for the autoencoder.
+- **Published numbers.** A comparison with published benchmark results is left to T5.
+
+### Where the autoencoder fails
+Rule (the same as T3): a label row counts if the same thing happens in all 3 seeds. Data from [`results/t4_ae_channels.csv`](results/t4_ae_channels.csv): `fn > 0` means a missed event, `fp > 0` a false alarm. There are 82 label rows: 55 SMAP and 27 MSL.
+- **Missed at least one event in every seed: 34 rows** (forecaster: 19).
+  - SMAP 18: A-1, A-7, D-5, D-6, D-8, E-1, E-5, E-10, E-11, E-12, E-13, F-1, F-3, G-2, P-1, R-1, T-1, T-3.
+  - MSL 16: C-1, C-2, D-14, D-15, F-4, F-7, M-1, M-2, M-3, M-4, P-11, P-15, T-4, T-9, T-12, T-13.
+- **Found no event at all in any seed: 25 of those 34 rows** (forecaster: 13, all of which are among these 25).
+  - SMAP 12: A-1, A-7, D-5, D-6, D-8, E-1, E-5, E-13, F-1, F-3, G-2, R-1.
+  - MSL 13: C-2, D-15, F-4, F-7, M-1, M-2, M-3, M-4, P-15, T-4, T-9, T-12, T-13.
+- **False alarm in every seed: 10 rows** (forecaster: 7; three are on both lists: D-1, G-7 and F-4).
+  - SMAP 8: A-2, A-3, D-1, E-4, E-8, E-9, F-1, G-7.
+  - MSL 2: F-4, T-12.
+- **What it means.** The autoencoder's misses include all of the forecaster's, plus 15 more rows (12 SMAP, 3 MSL). So the extra misses are spread over many channels, not concentrated in a few. We have not looked into why each channel fails, so these are lists, not explanations.
+
+### Runtime and reproducibility
+The full run was 243 trainings (3 seeds × 81 channels). The runs log records **17,656 seconds of training time in total** (about 4.9 hours; per seed 4,985, 5,467 and 7,203 s), measured once on this machine. The forecaster's T3 run recorded 10,847 s. The plan's rule was to stop and ask if the 3-seed projection from seed 0 was over 4 hours. The projection was about 4.1 hours, which we judged close enough to go ahead (a judgement call made during the run), and the measured total came out higher than projected, at 4.9 hours. Power conditions changed during the T4 run (part of it was on battery, which slows the `mps` GPU), so treat the per-seed numbers and the ratio between the two runs as rough.
+
+**A speed fix during development.** The first version fed the decoder with `code.expand(...)`, which makes a non-contiguous view of the code, and the `mps` LSTM ran about 3.6× slower per batch on it (0.284 s against 0.078 s per batch, measured in a one-off benchmark, not a committed file). `code.repeat(...)` makes a real copy and brought the speed back in line with the forecaster. The model's output is mathematically the same either way.
+
+As in T3, training on Apple's `mps` device is not bit-reproducible, so a (seed, channel) that is resumed or rerun may differ slightly. Reproducibility on CPU is tested (`tests/test_training.py`).
+
+Produced by `python -m src.run_autoencoder --seeds 0 1 2` (errors under `data/processed/t4_errors`, not committed) and `python -m src.compare_methods`.
+
 ## Approach
 1. Explore per-channel signals and the labelled anomaly windows (T1, done).
 2. Baseline: rolling z-score and Isolation Forest (T2, done).
-3. Deep model: LSTM forecaster, with anomalies flagged when prediction error is high (dynamic thresholding) (T3, done), plus an autoencoder comparison (T4).
+3. Deep model: LSTM forecaster, with anomalies flagged when prediction error is high (dynamic thresholding) (T3, done), plus an LSTM autoencoder comparison through the same threshold (T4, done).
 4. Evaluate: precision, recall and F1 at the event level.
 
 ## Results
-T1 produces data facts (see the data table above). T2 baseline results are in the [Baselines (T2)](#baselines-t2) section. T3 results (LSTM + dynamic threshold, with the comparison table) are in [LSTM + dynamic threshold (T3)](#lstm--dynamic-threshold-t3): event-level F1 over all 105 events is 0.770 ± 0.024 for the LSTM (3 seeds), against 0.087 for the T2 fixed z-score and 0.689 for the z-score under the same dynamic threshold. Results for T4 onwards: _to be added._
+T1 produces data facts (see the data table above). T2 baseline results are in the [Baselines (T2)](#baselines-t2) section. T3 results (LSTM + dynamic threshold, with the comparison table) are in [LSTM + dynamic threshold (T3)](#lstm--dynamic-threshold-t3): event-level F1 over all 105 events is 0.770 ± 0.024 for the LSTM (3 seeds), against 0.087 for the T2 fixed z-score and 0.689 for the z-score under the same dynamic threshold. T4 (all four methods side by side) is in [LSTM autoencoder (T4)](#lstm-autoencoder-t4): the LSTM autoencoder scores 0.638 ± 0.008 under the same threshold, below both the forecaster and the dynamic z-score, mainly through lower recall. Results for T5 onwards: _to be added._
 
 ## Run
 From this folder (`projects/02_telemetry_anomaly`), with the repo's `.venv` active:
@@ -275,11 +360,18 @@ python tests/test_lstm_forecaster.py   # needs torch
 python tests/test_run_t3.py
 python tests/test_causal_threshold.py
 python tests/test_run_causal_ablation.py
+python tests/test_training.py          # needs torch
+python tests/test_lstm_autoencoder.py  # needs torch
+python tests/test_run_t4.py
+python tests/test_compare_methods.py
 python -m src.run_baselines         # T2: scores every channel, rewrites the t2_* files in results/
 python -m src.run_dynamic_baselines  # T3: T2 scores through the dynamic threshold (22 s)
 python -m src.run_lstm --seeds 0 1 2 # T3: trains 81 channels x 3 seeds (hours; resumable, rerun the same command)
 python -m src.run_lstm --summarise-only  # rebuild the t3_lstm_* files from saved errors
 python -m src.run_causal_ablation --seeds 0 1 2  # T3 ablation: strictly causal threshold on the saved errors (about 11 min)
+python -m src.run_autoencoder --seeds 0 1 2  # T4: trains the autoencoder, 81 channels x 3 seeds (hours; resumable)
+python -m src.run_autoencoder --summarise-only  # rebuild the t4_ae_* files from saved errors
+python -m src.compare_methods       # T4: all four methods side by side (t4_comparison.csv)
 python -m src.verify_threshold_port <authors run dir>  # T3 fidelity check; the dir is the authors' 2018-05-19_15.00.10 folder (needs their download)
 ```
 
