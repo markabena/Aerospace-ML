@@ -13,8 +13,8 @@ TELEMETRY = PROJECTS / "02_telemetry_anomaly"
                                     "test_baselines.py", "test_run_baselines.py",
                                     "test_dynamic_threshold.py", "test_causal_threshold.py",
                                     "test_run_causal_ablation.py",
-                                    "test_run_t3.py", "test_run_t4.py",
-                                    "test_compare_methods.py"])
+                                    "test_run_t3.py", "test_run_t4.py", "test_run_t5.py",
+                                    "test_compare_methods.py", "test_published_benchmarks.py"])
 def test_telemetry_suite(script):
     subprocess.run([sys.executable, "tests/make_mock_data.py"], cwd=TELEMETRY,
                    check=True, capture_output=True)

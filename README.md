@@ -4,7 +4,7 @@
 
 [![tests](https://github.com/markabena/Aerospace-ML/actions/workflows/tests.yml/badge.svg)](https://github.com/markabena/Aerospace-ML/actions/workflows/tests.yml)
 
-I'm Mark Abena, an aerospace engineering graduate (B.Eng, Air Force Institute of Technology, Kaduna, 2026). This repository is my working portfolio for applied ML in aerospace. It holds a flagship predictive-maintenance project on NASA engine data and a foundations track of five tools that build up to it, from rocket equations to a trained classifier.
+I'm Mark Abena, an aerospace engineering graduate (B.Eng, Air Force Institute of Technology, Kaduna, 2026). This repository is my working portfolio for applied ML in aerospace. It holds two flagship projects on NASA data, predictive maintenance for turbofan engines and anomaly detection in spacecraft telemetry, and a foundations track of five tools that build up to it, from rocket equations to a trained classifier.
 
 Every project here follows the same rules:
 
@@ -41,6 +41,22 @@ Next: prediction intervals and a cross-subset transfer test (see the project's [
 
 ---
 
+## Flagship: Spacecraft Telemetry Anomaly Detection
+
+**[`projects/02_telemetry_anomaly`](projects/02_telemetry_anomaly/)** · NASA SMAP & MSL · ✅ Complete (phases T1–T5)
+
+**Headline result:** an LSTM forecaster with the published Telemanom dynamic threshold finds anomalies with **event-level F1 0.770 ± 0.024** over 105 labelled anomalies in 81 telemetry channels (82 label rows, 3 seeds). Each anomaly counts once, and every false alarm counts against it. A rolling z-score under the same threshold scores 0.689. With a strictly causal threshold (no look-ahead), the LSTM's F1 falls to 0.489. [Results and caveats](projects/02_telemetry_anomaly/README.md#comparison-with-published-results-t5).
+
+This project detects anomalies in real spacecraft telemetry, one channel at a time. The emphasis is on honest evaluation:
+
+- **One scoring rule for every method**: event-level precision, recall and F1, as in Hundman et al. (2018), with point-wise F1 reported next to it.
+- **Four detectors compared under the same threshold**: rolling z-score, Isolation Forest, an LSTM forecaster and an LSTM autoencoder. The autoencoder scores lower (0.638 ± 0.008).
+- **The published threshold, ported and checked**: our port reproduces the authors' released 2018 run on all 82 label rows once two documented differences are switched back.
+- **What its look-ahead is worth**: an ablation with a strictly causal threshold costs 0.28 event F1.
+- **Why point-adjust scores mislead**: under point-adjust, a random detector that sees no data scores F1 **0.948**, higher than every real model. Its event-level F1 is 0.032. Published point-adjust results (F1 0.805–0.967) are set next to it, every source linked.
+
+---
+
 ## Foundations Track
 
 **[`foundations/`](foundations/)** holds five tools built in sequence. Each one adds a skill the capstone needs.
@@ -62,7 +78,7 @@ Next: prediction intervals and a cross-subset transfer test (see the project's [
 | # | Project | Domain | Status |
 |---|---------|--------|--------|
 | 01 | [Turbofan RUL Prediction](projects/01_turbofan_rul/) | Predictive maintenance | ✅ Complete (C1–C5) |
-| 02 | [Spacecraft Telemetry Anomaly Detection](projects/02_telemetry_anomaly/) | Flight operations (NASA SMAP/MSL) | 🔵 In progress (T3 of 5) |
+| 02 | [Spacecraft Telemetry Anomaly Detection](projects/02_telemetry_anomaly/) | Flight operations (NASA SMAP/MSL) | ✅ Complete (T1–T5) |
 | 03 | [CFD Icing Surrogate Model](projects/03_cfd_icing_surrogate/) | Aerodynamics | 🟡 Planned |
 | 04 | [Aviation Regulations RAG Assistant](projects/04_aviation_rag/) | LLMs for aviation compliance | 🟡 Planned |
 

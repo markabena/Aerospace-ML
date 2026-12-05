@@ -75,3 +75,8 @@ P = 0.13                  # params.log p: 0.13, minimum relative drop between pe
 # Our choice, equal to the forecaster's l_s so both LSTM methods have the
 # same unscorable prefix. Everything else reuses the T3 settings above.
 AE_WINDOW = SCORE_WINDOW
+
+# --- T5 point-adjust settings ---------------------------------------------
+# Fixed before any T5 result existed. Neither value is tuned on test labels.
+RANDOM_FLAG_RATE = 0.01   # Anomaly Transformer's anomaly ratio r for SMAP and MSL: the random detector flags 1% of scorable points.
+RANDOM_SEEDS = (0, 1, 2)  # Three seeds are enough to show how little a random detector's score moves, and match T3/T4's first three LSTM seeds.

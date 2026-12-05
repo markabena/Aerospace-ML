@@ -22,9 +22,10 @@ Point-wise counts (``pointwise_counts``) are kept as well. They are
 stricter and show how much of each anomaly was actually covered, so they
 are a useful second opinion next to the forgiving event-level score.
 
-Point-adjust is deliberately NOT implemented here. It credits a whole
-labelled sequence when a single point is hit, which inflates scores. It
-waits until phase T5 so that T2-T4 cannot use it by accident.
+Point-adjust now lives in ``point_adjust_counts`` and nowhere else. It
+credits a whole labelled sequence when a single point is hit, which
+inflates scores. Only phase T5 uses it, to show that inflation; it is never
+a headline number, and no other function here applies it by accident.
 
 Alignment rule for later phases (T2-T4): ALWAYS pass ``n_test=len(test)``.
 A forecaster can only score test points from index SCORE_WINDOW onwards, so
@@ -165,6 +166,65 @@ def pointwise_counts(flags, true_seqs, n_test=None):
         "fp": int(np.sum(flags & ~truth)),
         "fn": int(np.sum(~flags & truth)),
     }
+
+
+def point_adjust_counts(flags, true_seqs, n_test=None):
+    """Point-adjusted TP/FP/FN: one hit inside a label credits the whole label.
+
+    This is the "point-adjust" (PA) rule as described by Kim et al.
+    2022 (AAAI, https://arxiv.org/abs/2109.05257, Eq. 4), who credit Xu et
+    al. 2018 (WWW '18, "Donut", https://arxiv.org/abs/1802.03903). It is kind to a detector, so it is
+    here ONLY to show how much it inflates scores. Never report it alone.
+
+    The idea, in a tiny example. The label covers points 10..19 (10 points)
+    and the detector flags just point 15 plus a stray point 60:
+
+    * point-wise count: tp=1, fp=1, fn=9 (only point 15 was caught)
+    * point-adjust:     tp=10, fp=1, fn=0 (touching the label at all
+      makes every one of its 10 points count as caught)
+
+    A false alarm outside every label is still a false alarm, so ``fp`` is
+    the same as the point-wise ``fp``. A label that no flag touches is not
+    changed: all its points stay missed (``fn``).
+
+    How it works: copy the flags, and for each labelled sequence that has at
+    least one True flag, set all of its points to True in the copy. Then
+    count point by point, as ``pointwise_counts`` does. The caller's own
+    ``flags`` array is never modified. A sequence that starts in the
+    unscorable prefix is still credited in full when a later flag hits it.
+
+    As with the other counters, always pass ``n_test=len(test)``.
+    Returns a dict with int keys ``tp``, ``fp``, ``fn``.
+    """
+    flags = _as_bool_flags(flags)
+    true_seqs = [tuple(s) for s in true_seqs]
+    _check_length(flags, true_seqs, n_test)
+
+    truth = np.zeros(len(flags), dtype=bool)
+    adjusted = flags.copy()  # astype may not copy, so never edit in place
+    for s, e in true_seqs:
+        truth[s:e + 1] = True
+        if flags[s:e + 1].any():
+            adjusted[s:e + 1] = True
+    return {
+        "tp": int(np.sum(adjusted & truth)),
+        "fp": int(np.sum(adjusted & ~truth)),
+        "fn": int(np.sum(~adjusted & truth)),
+    }
+
+
+def fbeta(precision, recall, beta):
+    """F-beta score from a precision and a recall; 0.0 if the denominator is 0.
+
+    ``F_beta = (1 + beta^2) * p * r / (beta^2 * p + r)``. With beta=1 this is
+    the usual F1. With beta=0.5 precision counts more than recall (false
+    alarms hurt more than misses); Hundman et al. (2018) report F0.5, so
+    that is the column to compare with their table. Example:
+    fbeta(0.875, 0.8, 0.5) is about 0.859.
+    """
+    b2 = beta ** 2
+    denom = b2 * precision + recall
+    return (1 + b2) * precision * recall / denom if denom > 0 else 0.0
 
 
 def score_channels(results):

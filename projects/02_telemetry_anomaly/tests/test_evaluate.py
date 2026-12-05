@@ -162,5 +162,66 @@ m = ev.prf(r["tp"], r["fp"], r["fn"])
 assert m == {"precision": 0.5, "recall": 0.5, "f1": 0.5}, m
 print("  PASS\n")
 
+print("TEST 18: point_adjust_counts basics")
+# one hit inside a 10-point label credits all 10
+f = flags_at(100, (15, 15), (60, 60))
+assert ev.point_adjust_counts(f, [(10, 19)], n_test=100) == {"tp": 10, "fp": 1, "fn": 0}
+assert ev.pointwise_counts(f, [(10, 19)], n_test=100) == {"tp": 1, "fp": 1, "fn": 9}
+# no flag touches the label: nothing changes
+f = flags_at(100, (60, 60))
+assert ev.point_adjust_counts(f, [(10, 19)], n_test=100) == {"tp": 0, "fp": 1, "fn": 10}
+print("  PASS\n")
+
+print("TEST 19: point_adjust_counts, touching and overlapping sequences")
+f = flags_at(100, (12, 12))
+assert ev.point_adjust_counts(f, [(10, 20), (21, 30)], n_test=100) == {"tp": 11, "fp": 0, "fn": 10}
+assert ev.point_adjust_counts(f, [(10, 20), (15, 25)], n_test=100)["tp"] == 11
+print("  PASS\n")
+
+print("TEST 20: point_adjust_counts credits a sequence starting in the prefix")
+f = flags_at(1000, (260, 260))
+assert ev.point_adjust_counts(f, [(200, 400)], n_test=1000) == {"tp": 201, "fp": 0, "fn": 0}
+print("  PASS\n")
+
+print("TEST 21: point_adjust_counts validates like pointwise_counts")
+for bad in (750, 1200):
+    try:
+        ev.point_adjust_counts(flags_at(bad, (500, 505)), [(500, 520)], n_test=1000)
+    except ValueError as e:
+        assert str(bad) in str(e) and "1000" in str(e), str(e)
+    else:
+        raise AssertionError("expected ValueError")
+try:
+    ev.point_adjust_counts(np.zeros(100, dtype=bool), [(90, 120)])
+except ValueError:
+    pass
+else:
+    raise AssertionError("expected ValueError")
+try:
+    ev.point_adjust_counts(np.zeros(100), [(10, 20)], n_test=100)
+except TypeError:
+    pass
+else:
+    raise AssertionError("expected TypeError")
+print("  PASS\n")
+
+print("TEST 22: point_adjust_counts with nothing flagged or nothing labelled")
+z = np.zeros(100, dtype=bool)
+assert ev.point_adjust_counts(z, [], n_test=100) == {"tp": 0, "fp": 0, "fn": 0}
+assert ev.point_adjust_counts(z, [(10, 19), (50, 54)], n_test=100) == {"tp": 0, "fp": 0, "fn": 15}
+f = flags_at(100, (5, 6))
+assert ev.point_adjust_counts(f, [], n_test=100) == {"tp": 0, "fp": 2, "fn": 0}
+inp = flags_at(100, (15, 15))
+ev.point_adjust_counts(inp, [(10, 19)], n_test=100)
+assert inp.sum() == 1  # the caller's flags are not modified
+print("  PASS\n")
+
+print("TEST 23: fbeta")
+assert round(ev.fbeta(0.875, 0.8, 0.5), 3) == 0.859
+m = ev.prf(2, 1, 2)
+assert abs(ev.fbeta(m["precision"], m["recall"], 1) - m["f1"]) < 1e-12
+assert ev.fbeta(0, 0, 0.5) == 0.0
+print("  PASS\n")
+
 print("=" * 64)
 print("ALL EVALUATION TESTS PASSED")

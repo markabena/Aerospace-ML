@@ -1,6 +1,6 @@
 # 02 · Spacecraft Telemetry Anomaly Detection
 
-**Status:** T1–T3 complete (data check, scoring rule, two fixed-threshold baselines, LSTM forecaster with the Telemanom dynamic threshold). The autoencoder comparison and the final evaluation (T4 onwards) are not started.
+**Status:** ✅ Complete (T1–T5): data check, scoring rule, two baselines, an LSTM forecaster with the Telemanom dynamic threshold, an LSTM autoencoder, and a comparison with published results, including what point-adjust does to the scores.
 
 ## Problem
 Spacecraft send thousands of telemetry channels to ground. Operators can't watch every channel by eye, so faults hide in the noise until they escalate. An automated detector that learns normal behaviour and flags deviations lets operators react early.
@@ -203,7 +203,7 @@ Training on Apple's `mps` device is not bit-reproducible, so a (seed, channel) t
 - **Seed spread is small compared with the gaps above.** ALL F1 over the three seeds is 0.758, 0.755 and 0.798 (mean 0.770, std 0.024); SMAP std 0.027 and MSL std 0.028. The 0.081 gain over the dynamic z-score is more than three times that std, but with only 3 seeds the std itself is a rough estimate, so treat small differences (a few hundredths) as noise.
 - **MSL is harder than SMAP for the LSTM**: F1 0.663 against 0.816, mainly through recall (0.537 against 0.812).
 - **Where the LSTM fails.** See the next subsection.
-- **Published numbers.** Comparison with published benchmark results is left to T5.
+- **Published numbers.** See [Comparison with published results (T5)](#comparison-with-published-results-t5).
 
 ### Where the LSTM fails
 Rule: a label row counts if the same thing happens in all 3 seeds, read from [`results/t3_lstm_channels.csv`](results/t3_lstm_channels.csv) (`fn > 0` for missed events, `fp > 0` for false alarms). There are 82 label rows: 55 SMAP, 27 MSL.
@@ -308,7 +308,7 @@ The plot shows channel P-1, seed 0, the same channel as the T3 plot. The autoenc
 - **Training length.** 51 of the 243 autoencoder trainings hit the 35-epoch cap, against 37 of 243 for the forecaster (`t4_ae_runs.csv`, `t3_lstm_runs.csv`), so some models may still have been improving. The settings were fixed in advance and copied from T3. We did not raise the cap after seeing results, because that would be tuning against the test score.
 - **What we have not done:** we have not tested *why* the autoencoder misses more. One candidate is that it rebuilds unusual but simple shapes (such as the flat stretch in the plot) too well. Others are the score rule, the window length, or the training length. Each would need its own fixed-in-advance experiment.
 - **The threshold still looks ahead.** These rows use the published dynamic threshold, which peeks up to 70 points into the future (see the T3 ablation). The strictly causal comparison was run for the forecaster and the z-score only, not repeated for the autoencoder.
-- **Published numbers.** A comparison with published benchmark results is left to T5.
+- **Published numbers.** See [Comparison with published results (T5)](#comparison-with-published-results-t5).
 
 ### Where the autoencoder fails
 Rule (the same as T3): a label row counts if the same thing happens in all 3 seeds. Data from [`results/t4_ae_channels.csv`](results/t4_ae_channels.csv): `fn > 0` means a missed event, `fp > 0` a false alarm. There are 82 label rows: 55 SMAP and 27 MSL.
@@ -332,14 +332,119 @@ As in T3, training on Apple's `mps` device is not bit-reproducible, so a (seed, 
 
 Produced by `python -m src.run_autoencoder --seeds 0 1 2` (errors under `data/processed/t4_errors`, not committed) and `python -m src.compare_methods`.
 
+## Comparison with published results (T5)
+T5 puts our detectors next to published SMAP/MSL results. Nothing is retrained. `src/run_point_adjust.py` rebuilds every detector's flags from the code and the saved errors. It checks that its event-level and point-wise counts equal the committed T2–T4 channel files on every row: 164 rows for each baseline file and 246 for each LSTM file. Only then does it add two new numbers. The script also scores a random detector. All published figures were re-read in each paper's own table and are linked.
+
+### One rule decides the comparison: how a hit is counted
+Suppose a labelled anomaly runs from point 100 to point 199 (100 points), and a detector flags points 150 and 500.
+- **Event-level (what we use, as in Telemanom):** the flag at 150 overlaps the label, so that anomaly is **1 TP**. The flag at 500 overlaps nothing, so it is **1 FP**. Precision, recall and F1 count events.
+- **Point-wise (stricter):** every point is judged on its own. Point 150 is 1 TP, the other 99 labelled points are 99 FN, and point 500 is 1 FP.
+- **Point-adjust (PA):** if any point inside a labelled anomaly is flagged, *every* point of that anomaly counts as found. The single flag at 150 earns **100 TPs**, and the FP at 500 is still 1 point. Many recent papers report F1 after this adjustment. Kim et al. (2022) credit it to [Xu et al. 2018](https://arxiv.org/abs/1802.03903) (the Donut paper, WWW '18). Under PA, one lucky flag inside a long anomaly is worth as much as finding all of it.
+
+Two settings in this comparison:
+- **The prefix.** A labelled anomaly that starts inside the first 250 test points, which no detector can score, is still credited in full when a later flag hits it. That is the standard PA rule.
+- **Seed lists.** The four T2 baselines are deterministic and have one run each. The LSTM rows and the random detector have 3 seeds, shown as mean ± sample std.
+
+**The random detector** (fixed before any T5 result) flags each test point after index 250 independently with probability 1%. That is the anomaly ratio Anomaly Transformer uses for SMAP and MSL. It sees no data at all.
+
+### Our detectors under all three counting rules
+ALL (105 labelled events). Source: [`results/t5_point_adjust_summary.csv`](results/t5_point_adjust_summary.csv); per-row detail is in [`t5_point_adjust_channels.csv`](results/t5_point_adjust_channels.csv). F0.5 weights precision more than recall. We add it because Hundman et al. report only F0.5.
+
+| Detector | Threshold | Event P | Event R | Event F1 | Event F0.5 | Point F1 | PA F1 |
+|---|---|---|---|---|---|---|---|
+| Rolling z-score | fixed (T2) | 0.047 | 0.648 | 0.087 | 0.058 | 0.163 | 0.699 |
+| Isolation Forest | fixed (T2) | 0.045 | 0.362 | 0.080 | 0.055 | 0.014 | 0.680 |
+| Rolling z-score | dynamic | 0.847 | 0.581 | 0.689 | 0.776 | 0.251 | 0.849 |
+| Isolation Forest | dynamic | 0.909 | 0.095 | 0.172 | 0.336 | 0.051 | 0.232 |
+| LSTM forecaster (3 seeds) | dynamic | 0.832 ± 0.038 | 0.717 ± 0.015 | **0.770 ± 0.024** | 0.806 ± 0.032 | 0.346 ± 0.003 | 0.856 ± 0.021 |
+| LSTM autoencoder (3 seeds) | dynamic | 0.786 ± 0.017 | 0.537 ± 0.005 | 0.638 ± 0.008 | 0.719 ± 0.012 | 0.315 ± 0.015 | 0.844 ± 0.007 |
+| Random 1% (3 seeds) | none | 0.016 ± 0.000 | 0.676 ± 0.016 | 0.032 ± 0.001 | 0.020 ± 0.000 | 0.018 ± 0.001 | **0.948 ± 0.002** |
+
+By spacecraft (event F1 / PA F1):
+
+| Detector | SMAP event F1 | SMAP PA F1 | MSL event F1 | MSL PA F1 |
+|---|---|---|---|---|
+| Rolling z-score, fixed | 0.181 | 0.754 | 0.036 | 0.384 |
+| Isolation Forest, fixed | 0.136 | 0.717 | 0.049 | 0.505 |
+| Rolling z-score, dynamic | 0.754 | 0.877 | 0.545 | 0.643 |
+| Isolation Forest, dynamic | 0.184 | 0.252 | 0.150 | 0.086 |
+| LSTM forecaster | 0.816 ± 0.027 | 0.904 ± 0.021 | 0.663 ± 0.028 | 0.479 ± 0.050 |
+| LSTM autoencoder | 0.688 ± 0.011 | 0.898 ± 0.009 | 0.519 ± 0.009 | 0.360 ± 0.042 |
+| Random 1% | 0.026 ± 0.001 | 0.956 ± 0.004 | 0.069 ± 0.012 | 0.890 ± 0.031 |
+
+#### What PA does to the ranking
+- **A detector that sees no data wins under PA.** The random detector has the highest PA F1 of all seven, 0.948 for ALL. Its event F1 is 0.032: it raises 4,269 false-alarm events on average against 105 labelled ones. Its point-wise F1 is 0.018. Under PA its few random hits inside long anomalies are each credited with the whole anomaly, and the anomalies cover so many points that the credited points swamp its false ones.
+- **PA erases the differences that event scoring shows.** The fixed z-score goes from event F1 0.087 to PA F1 0.699. The dynamic z-score, the forecaster and the autoencoder are 0.689, 0.770 and 0.638 at event level, but 0.849, 0.856 and 0.844 under PA, nearly tied.
+- **PA does not only inflate.** For MSL the forecaster's PA F1 (0.479) is *below* its event F1 (0.663). Two things pull it down. False-alarm points count against it. And a long anomaly it misses entirely costs every one of its points: M-1 and M-2 hold 2,282 of MSL's 7,766 labelled points, and both are missed in every seed. Its MSL PA recall (0.460) is below its event recall (0.537). PA also rewards being lucky inside long anomalies. Either way, it measures something other than "was the anomaly noticed, and were the alarms real".
+- **This repeats Kim et al.'s finding in our own setup.** Their random anomaly score reaches PA F1 0.961 on SMAP and 0.931 on MSL. Ours reaches 0.956 and 0.890. The setups differ: their score is uniform random with a best-scoring threshold on multivariate data, and ours flags 1% of points per channel. So the point is that the magnitudes are similar, not that the values match.
+
+### Published results
+Source: [`results/t5_published_benchmarks.csv`](results/t5_published_benchmarks.csv). Every row has its table number, the link, how it was read, and its protocol.
+
+| Source | Method | Spacecraft | P | R | F1 | PA? | Threshold | Inputs |
+|---|---|---|---|---|---|---|---|---|
+| [Hundman et al. 2018](https://arxiv.org/abs/1802.04431), Table 2 | LSTM + dynamic threshold (with pruning) | SMAP | 0.855 | 0.855 | 0.855* | no | label-free | per channel |
+| | | MSL | 0.926 | 0.694 | 0.793* | no | label-free | per channel |
+| | | All | 0.875 | 0.800 | 0.836* | no | label-free | per channel |
+| [Xu et al. 2022](https://arxiv.org/abs/2110.02642) (Anomaly Transformer), Table 1 | Anomaly Transformer | SMAP | 0.941 | 0.994 | 0.967 | yes | 1% of validation flagged | multivariate (25 dims) |
+| | | MSL | 0.921 | 0.952 | 0.936 | yes | 1% of validation flagged | multivariate (55 dims) |
+| | LSTM (as reported there) | SMAP / MSL | 0.894 / 0.855 | 0.781 / 0.825 | 0.834 / 0.840 | yes | same | multivariate |
+| | OmniAnomaly (as reported there) | SMAP / MSL | 0.925 / 0.890 | 0.820 / 0.864 | 0.869 / 0.877 | yes | same | multivariate |
+| [Kim et al. 2022](https://arxiv.org/abs/2109.05257), Table 2 | Random anomaly score | SMAP / MSL | – | – | 0.961 / 0.931 | yes | best-scoring | multivariate |
+| | Random anomaly score | SMAP / MSL | – | – | 0.227 / 0.190 | no | best-scoring | multivariate |
+| | OmniAnomaly | SMAP / MSL | – | – | 0.805 / 0.899 | yes | best-scoring | multivariate |
+| | OmniAnomaly (reproduced by Kim et al.) | SMAP / MSL | – | – | 0.227 / 0.207 | no | best-scoring | multivariate |
+
+\* Hundman et al. report F0.5 only. We computed F1 from their printed precision and recall.
+
+Notes on the table:
+- **How each paper was read.** Hundman et al. were read in the arXiv PDF. Kim et al. were read in arXiv's HTML version of v2. Anomaly Transformer was read in ar5iv's rendering of arXiv v5: the PDF was too large for our fetch tool, and the OpenReview copy was behind a browser check.
+- **Kim et al.'s threshold.** Kim et al. say thresholds were "obtained from those that yielded the best score" (Section 5.4). Labels exist only for the test data, so a best-score threshold almost certainly used them. That is our inference; the paper does not say "test set".
+
+#### How to read it, honestly
+- **Only Hundman et al. is like for like.** Their scoring is ours: event-level, any overlap, no PA, a label-free threshold and one model per channel. Their total is precision 0.875 and recall 0.800 (F1 0.836 computed). Our LSTM forecaster is precision 0.832 ± 0.038 and recall 0.717 ± 0.015 (F1 0.770 ± 0.024). On these numbers we are below the paper, mainly on recall.
+- **Their printed F0.5 does not follow from their printed P and R.** Total P 0.875 and R 0.800 give F0.5 0.859, not the 0.71 printed (SMAP: 0.855 against 0.71; MSL: 0.868 against 0.69). We could not reconcile this, so we compare on precision and recall and keep the paper's values as printed. If the printed F0.5 is taken at face value, our F0.5 (0.806 ± 0.032) would be higher than theirs. We do not claim that, because the paper's own numbers disagree.
+- **The authors' own saved run says where our gap is.** Scored with our code, the authors' released 2018 predictions give TP 84, FP 11, FN 21 (the "Published 2018 run" row in the T3 fidelity check, [`t3_threshold_port_check.csv`](results/t3_threshold_port_check.csv)). That is precision 84/95 = 0.884, recall 84/105 = 0.800, F1 0.840 and F0.5 0.866, very close to the paper's table. Our threshold port, run on their saved errors, gives TP 86, FP 13, FN 19 (precision 0.869, recall 0.819, F1 0.843, from the same file). That is close to their 84 / 11 / 21, and the remaining differences are explained in the T3 fidelity check. So the gap between 0.840 and our 0.770 is in the trained LSTMs' predictions, not in the threshold or the scorer. We have not found out why our trained models predict worse.
+- **The Anomaly Transformer and the OmniAnomaly rows are not comparable to ours.** They use PA, model each spacecraft as one multivariate stream (25 or 55 dimensions) instead of 81 channels one by one, and score points instead of events. A random detector under PA keeps up with them. On SMAP both random scores (0.961 in Kim et al., 0.956 in our run) beat every real model in the table except Anomaly Transformer (0.967). On MSL, Kim et al.'s random score (0.931) beats every real model except Anomaly Transformer (0.936). Ours (0.890) beats the LSTM (0.840) and OmniAnomaly as reported by Xu et al. (0.877). That does not mean these models are random. It means a PA F1 cannot tell them apart from random, so it says little about how well a model notices anomalies.
+- **Without PA, Kim et al.'s numbers collapse.** OmniAnomaly falls from PA F1 0.805 / 0.899 (SMAP / MSL) to 0.227 / 0.207 point-wise, about the same as their random score (0.227 / 0.190).
+
+### Critiques of the benchmark
+- **Kim et al. (2022, AAAI)**, ["Towards a Rigorous Evaluation of Time-series Anomaly Detection"](https://arxiv.org/abs/2109.05257). They show that PA "has a great possibility of overestimating the detection performance": a random score reaches state-of-the-art PA F1, and without PA the methods they test are hardly better than simple baselines. Our random detector repeats this.
+- **Wu & Keogh**, ["Current Time Series Anomaly Detection Benchmarks are Flawed and are Creating the Illusion of Progress"](https://arxiv.org/abs/2009.13807) (IEEE TKDE). They name four flaws in popular benchmarks: triviality, unrealistic anomaly density, mislabelled ground truth and run-to-failure bias. They call a problem trivial if one line of standard MATLAB code solves it. On the NASA data specifically:
+  - About half of the anomalies are orders of magnitude away from normal values.
+  - Others are a signal that suddenly goes constant.
+  - They judge "perhaps 10%" of the NASA examples mildly challenging.
+  - They name D-2, M-1 and M-2 as channels where more than half the test data is marked anomalous.
+
+  In our label file these three are about half: D-2 49.1%, M-1 50.1%, M-2 50.1% of the test points (from `t5_point_adjust_channels.csv`, labelled points over test length in `t1_channels.csv`). Both LSTMs miss M-1 and M-2 in every seed, and the random detector "finds" all three in every seed. When half a channel is labelled anomalous, a few random flags are almost certain to land inside the label.
+
+**Runtime.** `python -m src.run_point_adjust` took 95 s on this machine (one measurement). It printed the same "Mean of empty slice" warnings from the D-13 window described in T3.
+
+## Limitations
+- **Labels.** The labels come from the operators' anomaly reports and are the benchmark's ground truth. Wu & Keogh argue that this benchmark's labels and anomaly density are flawed, and three channels here are about half anomalous. All our numbers inherit that.
+- **The threshold looks ahead.** The headline numbers use the published dynamic threshold, which can use up to 70 points after a flag. With a strictly causal threshold the forecaster's event F1 falls from 0.770 to 0.489 (T3 ablation). The causal version was not run for the autoencoder.
+- **Our LSTMs predict worse than the authors' saved run.** That run scores F1 0.840 and ours 0.770. The reason is not known.
+- **Few seeds, one split.** 3 seeds, not 5, so each std is a rough estimate. There is one fixed train/test split per channel, as published.
+- **Not bit-reproducible.** Training on `mps` is not bit-reproducible, so rerunning a seed can give slightly different errors. T5 itself is deterministic: two runs gave identical files.
+- **No hyperparameter search, by design.** The settings come from the paper or were fixed in advance. That keeps the comparison honest, but none of the models is tuned.
+- **Published comparison.** Only one published result is like for like. The others are shown to explain the protocol gap, not as a ranking.
+- **Data quirks kept as published.** P-2 is kept with its two label rows, and T-10 (no labels) is skipped.
+
+## What I'd do next
+- **A causal threshold.** Build a strictly causal threshold that is set without labels (for example on the training errors), so a live system would not need a decision delay.
+- **Find the forecaster gap.** Compare our trained LSTMs with the authors' saved predictions channel by channel, to find where the 0.840 against 0.770 gap comes from.
+- **Explain the failures.** Look at the channels every method misses (for example M-1 and M-2) and the flat-signal anomalies the autoencoder rebuilds too well.
+- **A cleaner benchmark.** Test on the UCR anomaly archive that Wu & Keogh propose, where each series has exactly one anomaly.
+
 ## Approach
 1. Explore per-channel signals and the labelled anomaly windows (T1, done).
 2. Baseline: rolling z-score and Isolation Forest (T2, done).
 3. Deep model: LSTM forecaster, with anomalies flagged when prediction error is high (dynamic thresholding) (T3, done), plus an LSTM autoencoder comparison through the same threshold (T4, done).
 4. Evaluate: precision, recall and F1 at the event level.
+5. Compare with published results, with point-adjust measured on purpose to show how it inflates scores (T5, done).
 
 ## Results
-T1 produces data facts (see the data table above). T2 baseline results are in the [Baselines (T2)](#baselines-t2) section. T3 results (LSTM + dynamic threshold, with the comparison table) are in [LSTM + dynamic threshold (T3)](#lstm--dynamic-threshold-t3): event-level F1 over all 105 events is 0.770 ± 0.024 for the LSTM (3 seeds), against 0.087 for the T2 fixed z-score and 0.689 for the z-score under the same dynamic threshold. T4 (all four methods side by side) is in [LSTM autoencoder (T4)](#lstm-autoencoder-t4): the LSTM autoencoder scores 0.638 ± 0.008 under the same threshold, below both the forecaster and the dynamic z-score, mainly through lower recall. Results for T5 onwards: _to be added._
+T1 produces data facts (see the data table above). T2 baseline results are in the [Baselines (T2)](#baselines-t2) section. T3 results (LSTM + dynamic threshold, with the comparison table) are in [LSTM + dynamic threshold (T3)](#lstm--dynamic-threshold-t3): event-level F1 over all 105 events is 0.770 ± 0.024 for the LSTM (3 seeds), against 0.087 for the T2 fixed z-score and 0.689 for the z-score under the same dynamic threshold. T4 (all four methods side by side) is in [LSTM autoencoder (T4)](#lstm-autoencoder-t4): the LSTM autoencoder scores 0.638 ± 0.008 under the same threshold, below both the forecaster and the dynamic z-score, mainly through lower recall. T5 is in [Comparison with published results (T5)](#comparison-with-published-results-t5). Under point-adjust a random detector scores F1 0.948, higher than every real detector, so the event-level F1 stays the headline. The like-for-like published result (Hundman et al. 2018) has F1 0.836, computed from its precision and recall. The authors' own saved run scores 0.840 with our scorer.
 
 ## Run
 From this folder (`projects/02_telemetry_anomaly`), with the repo's `.venv` active:
@@ -364,6 +469,8 @@ python tests/test_training.py          # needs torch
 python tests/test_lstm_autoencoder.py  # needs torch
 python tests/test_run_t4.py
 python tests/test_compare_methods.py
+python tests/test_run_t5.py
+python tests/test_published_benchmarks.py
 python -m src.run_baselines         # T2: scores every channel, rewrites the t2_* files in results/
 python -m src.run_dynamic_baselines  # T3: T2 scores through the dynamic threshold (22 s)
 python -m src.run_lstm --seeds 0 1 2 # T3: trains 81 channels x 3 seeds (hours; resumable, rerun the same command)
@@ -372,6 +479,7 @@ python -m src.run_causal_ablation --seeds 0 1 2  # T3 ablation: strictly causal 
 python -m src.run_autoencoder --seeds 0 1 2  # T4: trains the autoencoder, 81 channels x 3 seeds (hours; resumable)
 python -m src.run_autoencoder --summarise-only  # rebuild the t4_ae_* files from saved errors
 python -m src.compare_methods       # T4: all four methods side by side (t4_comparison.csv)
+python -m src.run_point_adjust      # T5: event, point-wise and point-adjust scores for every detector + a random one (about 1.5 min)
 python -m src.verify_threshold_port <authors run dir>  # T3 fidelity check; the dir is the authors' 2018-05-19_15.00.10 folder (needs their download)
 ```
 
