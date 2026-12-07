@@ -1,0 +1,31 @@
+name: Paper
+description: A paper to read or digest for the ladder
+title: "[Paper] "
+labels: ["paper"]
+body:
+  - type: input
+    id: link
+    attributes:
+      label: Link (DOI or arXiv)
+      placeholder: https://doi.org/... or https://arxiv.org/abs/...
+    validations:
+      required: true
+  - type: dropdown
+    id: project
+    attributes:
+      label: Which project
+      options:
+        - P1
+        - P2
+        - P3
+        - P4
+        - General
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters
+      description: Baseline to reproduce, prior work to avoid repeating, or a method to use.
+    validations:
+      required: true
