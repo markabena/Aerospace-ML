@@ -1,0 +1,61 @@
+name: Experiment
+description: Plan a run on one of the ladder projects
+title: "[Experiment] "
+labels: ["experiment"]
+body:
+  - type: dropdown
+    id: project
+    attributes:
+      label: Project
+      options:
+        - P1 Calibrated telemetry uncertainty
+        - P2 Bit-flip robustness
+        - P3 Runtime assurance shield
+        - P4 Ops agent vs flight rules
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: The one question this run answers (fail, know, or catch).
+    validations:
+      required: true
+  - type: textarea
+    id: hypothesis
+    attributes:
+      label: Hypothesis
+      description: What you expect, stated before the run.
+    validations:
+      required: true
+  - type: textarea
+    id: method
+    attributes:
+      label: Method
+      description: Data and split, model, config, seeds (at least 3), scoring rule.
+    validations:
+      required: true
+  - type: textarea
+    id: success
+    attributes:
+      label: Success criterion
+      description: The number that would answer the question, fixed before the run.
+    validations:
+      required: true
+  - type: dropdown
+    id: compute
+    attributes:
+      label: Compute needed
+      options:
+        - CPU
+        - Kaggle GPU
+        - Colab GPU
+    validations:
+      required: true
+  - type: textarea
+    id: baseline
+    attributes:
+      label: Baseline to compare
+      description: From docs/context/project-ladder.md, including the trivial one.
+    validations:
+      required: true

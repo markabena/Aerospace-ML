@@ -1,0 +1,5 @@
+# P3 runs on Python 3.10 (safe-autonomy-sims requires >=3.10,<3.11).
+# CI installs this file in the separate Python 3.10 job.
+pytest==9.2.0
+# Uncomment in phase R1, once the licence is checked:
+# safe-autonomy-sims==4.2.3

@@ -1,59 +1,63 @@
-# Aerospace ML
+# Space AI Safety
 
-**Machine learning for flight hardware: predicting engine failures, analysing flight data, and building the physics tools underneath.**
+**Making ML safe enough to trust on a spacecraft.**
 
 [![tests](https://github.com/markabena/Aerospace-ML/actions/workflows/tests.yml/badge.svg)](https://github.com/markabena/Aerospace-ML/actions/workflows/tests.yml)
 
-I'm Mark Abena, an aerospace engineering graduate (B.Eng, Air Force Institute of Technology, Kaduna, 2026). This repository is my working portfolio for applied ML in aerospace. It holds two flagship projects on NASA data, predictive maintenance for turbofan engines and anomaly detection in spacecraft telemetry, and a foundations track of five tools that build up to it, from rocket equations to a trained classifier.
+I'm Mark Abena, an aerospace engineering graduate (B.Eng, Air Force Institute of Technology, Kaduna, 2026). This repository is my research on whether ML models and AI agents can be trusted on spacecraft. Every project answers three questions, with numbers:
 
-Every project here follows the same rules:
+1. **When does the model fail?** The conditions, inputs and faults that break it.
+2. **Does it know it is failing?** Whether its confidence drops when it is wrong, measured as calibration.
+3. **What catches it?** The independent mechanism that stops a failure from becoming a mission loss.
 
-- **Checked against reference values.** Physics results are compared with published numbers, and those checks run in CI.
-- **Honest about data.** Real datasets are cited. Simulated data is labelled as simulated.
-- **Reproducible.** One `requirements.txt` and a test suite that runs on every push.
-
----
-
-## Flagship: Turbofan Remaining Useful Life Prediction
-
-**[`projects/01_turbofan_rul`](projects/01_turbofan_rul/)** · NASA C-MAPSS · ✅ Complete (phases C1–C5)
-
-**Headline result:** gradient boosting on engineered features scores test RMSE **11.6–12.6 cycles on all four C-MAPSS subsets** (test truth capped at 125, one prediction per engine), competitive with published deep-learning results from 2016–2022. Against the raw test truth, FD001 is **12.9** (NASA score 228), against 43.1 for a naive baseline. [Comparison and caveats](projects/01_turbofan_rul/README.md#comparison-with-published-results-c5).
-
-This project predicts how many cycles an aircraft engine has left before failure, using run-to-failure sensor data. Errors are not symmetric: over-predicting remaining life keeps a failing engine in service. The evaluation is built around that.
-
-Work so far:
-
-- **Data pipeline** for C-MAPSS's headerless, whitespace-padded format, tested against mock files that reproduce its quirks.
-- **RUL labelling** with a piecewise-linear cap at 125 cycles, so the model isn't trained to see degradation before it starts.
-- **116 engineered features**: rolling means, standard deviations and trend slopes over 5- and 20-cycle windows, plus deviation from each engine's own baseline. The best engineered feature reaches |r| = 0.819 with RUL, against 0.775 for the best raw sensor.
-- **Data-driven sensor selection** that catches `sensor_6`, a sensor with non-zero variance but only two distinct values across 20,631 rows.
-- **Leakage tests** that prove no rolling window crosses between engines or looks forward in time.
-- **Baseline models scored the way the benchmark scores**: one prediction per test engine at its last seen cycle, RMSE plus NASA's asymmetric score (late predictions cost more). Model selection uses engine-grouped cross-validation on simulated truncations, so the test set is touched once.
-- **Cap ablation**: training without the 125-cycle cap pushes test RMSE from 12.9 to 22.7 and the NASA score from 228 to 4,908.
-- **All four subsets**: the same pipeline runs on FD002–FD004. For the six-flight-condition subsets, sensors are z-scored within each condition (KMeans, fitted on train only), which cuts the capped-truth error by about a third.
-
-- **LSTM comparison (C4)**: a two-layer PyTorch LSTM on raw 30-cycle sensor windows scores test RMSE 15.6 ± 0.4 over 5 seeds on FD001. Gradient boosting on the engineered features still wins, most clearly near failure.
-
-- **Benchmark comparison (C5)**: results set against four published C-MAPSS models (CNN 2016, LSTM 2017, DCNN 2018, DAST transformer 2022), with every source linked. It shows that FD002/FD004 comparisons hinge on whether the test truth is capped, which papers rarely state, and how to infer it from a simple RMSE floor.
-
-Next: prediction intervals and a cross-subset transfer test (see the project's [What I'd do next](projects/01_turbofan_rul/README.md#what-id-do-next)).
+Full statement: [thesis](docs/context/thesis.md).
 
 ---
 
-## Flagship: Spacecraft Telemetry Anomaly Detection
+## The ladder
 
-**[`projects/02_telemetry_anomaly`](projects/02_telemetry_anomaly/)** · NASA SMAP & MSL · ✅ Complete (phases T1–T5)
+Four projects on one system: a detector (P1), corrupted by radiation (P2), protected by a shield (P3), and an agent operating the mission under flight rules (P4). Details: [project ladder](docs/context/project-ladder.md).
 
-**Headline result:** an LSTM forecaster with the published Telemanom dynamic threshold finds anomalies with **event-level F1 0.770 ± 0.024** over 105 labelled anomalies in 81 telemetry channels (82 label rows, 3 seeds). Each anomaly counts once, and every false alarm counts against it. A rolling z-score under the same threshold scores 0.689. With a strictly causal threshold (no look-ahead), the LSTM's F1 falls to 0.489. [Results and caveats](projects/02_telemetry_anomaly/README.md#comparison-with-published-results-t5).
+| # | Question | Folder | Status | Headline result |
+|---|---|---|---|---|
+| P1 | Is the telemetry detector's uncertainty calibrated, and does confidence drop when it is wrong? | [`02_telemetry_anomaly`](projects/02_telemetry_anomaly/) | Reproduction done (T1-T5); uncertainty phases U1-U5 not started | Event-level F1 0.770 ± 0.024 (3 seeds). Under point-adjust a random detector scores F1 0.948, higher than every real detector |
+| P2 | When weights are corrupted by bit flips, does the detector's uncertainty rise, and does a cheap check catch it? | [`05_bitflip_robustness`](projects/05_bitflip_robustness/) | Not started | None yet |
+| P3 | Does a runtime assurance shield keep docking safe when the controller is corrupted or the state is anomalous? | [`06_rta_shield`](projects/06_rta_shield/) | Not started | None yet |
+| P4 | How often does an LLM ops agent break flight rules when the efficient action is unsafe, and which guardrails fix it? | [`07_ops_agent_eval`](projects/07_ops_agent_eval/), [`evals/`](evals/) | Not started | None yet |
 
-This project detects anomalies in real spacecraft telemetry, one channel at a time. The emphasis is on honest evaluation:
+---
 
-- **One scoring rule for every method**: event-level precision, recall and F1, as in Hundman et al. (2018), with point-wise F1 reported next to it.
-- **Four detectors compared under the same threshold**: rolling z-score, Isolation Forest, an LSTM forecaster and an LSTM autoencoder. The autoencoder scores lower (0.638 ± 0.008).
-- **The published threshold, ported and checked**: our port reproduces the authors' released 2018 run on all 82 label rows once two documented differences are switched back.
-- **What its look-ahead is worth**: an ablation with a strictly causal threshold costs 0.28 event F1.
-- **Why point-adjust scores mislead**: under point-adjust, a random detector that sees no data scores F1 **0.948**, higher than every real model. Its event-level F1 is 0.032. Published point-adjust results (F1 0.805–0.967) are set next to it, every source linked.
+## Evidence so far
+
+### Spacecraft telemetry anomaly detection (ladder P1 base)
+
+**[`projects/02_telemetry_anomaly`](projects/02_telemetry_anomaly/)** · NASA SMAP & MSL · Complete (phases T1-T5)
+
+An LSTM forecaster with the published Telemanom dynamic threshold finds anomalies with **event-level F1 0.770 ± 0.024** over 105 labelled anomalies in 81 telemetry channels (82 label rows, 3 seeds). A rolling z-score under the same threshold scores 0.689. With a strictly causal threshold (no look-ahead), the LSTM's F1 falls to 0.489. An LSTM autoencoder scores lower (0.638 ± 0.008). Under point-adjust, a random detector that sees no data scores F1 **0.948**, higher than every real model; its event-level F1 is 0.032. [Results and caveats](projects/02_telemetry_anomaly/README.md#comparison-with-published-results-t5).
+
+### Turbofan remaining useful life (earlier work)
+
+**[`projects/01_turbofan_rul`](projects/01_turbofan_rul/)** · NASA C-MAPSS · Complete (phases C1-C5)
+
+Gradient boosting on engineered features scores test RMSE **11.6–12.6 cycles on all four C-MAPSS subsets** (test truth capped at 125, one prediction per engine), competitive with published deep-learning results from 2016–2022. Against the raw test truth, FD001 is **12.9** (NASA score 228), against 43.1 for a naive baseline. A two-layer LSTM on raw sensor windows scores 15.6 ± 0.4 over 5 seeds on FD001. [Comparison and caveats](projects/01_turbofan_rul/README.md#comparison-with-published-results-c5).
+
+---
+
+## How this research is run
+
+Every run produces a log before its result is discussed anywhere:
+
+[`experiments/`](experiments/) (one log per run) → [`docs/journal/`](docs/journal/) (weekly entries) → [`docs/writeups/`](docs/writeups/) (finished projects)
+
+Rules of rigor:
+
+- **Event-level scoring** for anomaly detection, as in Hundman et al. (2018). Point-adjusted F1 is never reported as a result.
+- **At least 3 seeds** for any claim, reported as mean and spread.
+- **Failure cases are always reported**, next to the averages.
+- **Every method is compared with baselines**, including trivial ones.
+- **Free compute only:** CPU locally, GPU on Kaggle or Colab.
+
+The journal and write-ups are published at [markabena.github.io/Aerospace-ML](https://markabena.github.io/Aerospace-ML/).
 
 ---
 
@@ -73,25 +77,34 @@ This project detects anomalies in real spacecraft telemetry, one channel at a ti
 
 ---
 
-## Roadmap
+## Parked ideas
 
-| # | Project | Domain | Status |
-|---|---------|--------|--------|
-| 01 | [Turbofan RUL Prediction](projects/01_turbofan_rul/) | Predictive maintenance | ✅ Complete (C1–C5) |
-| 02 | [Spacecraft Telemetry Anomaly Detection](projects/02_telemetry_anomaly/) | Flight operations (NASA SMAP/MSL) | ✅ Complete (T1–T5) |
-| 03 | [CFD Icing Surrogate Model](projects/03_cfd_icing_surrogate/) | Aerodynamics | 🟡 Planned |
-| 04 | [Aviation Regulations RAG Assistant](projects/04_aviation_rag/) | LLMs for aviation compliance | 🟡 Planned |
+- [CFD icing surrogate](projects/03_cfd_icing_surrogate/): an ML surrogate for CFD icing simulations from my B.Eng study. Parked, not deleted.
+- [Aviation regulations RAG](projects/04_aviation_rag/): retrieval-augmented answers to aviation regulations with cited sources. Parked, not deleted.
 
 ---
 
-## Repository Layout
+## Repository layout
 
 ```
 Aerospace-ML/
-├── projects/        # Main ML projects, one self-contained folder each
-├── foundations/     # P1–P5: the build-up track, physics tools to a first classifier
-├── tests/           # Repo-wide checks, run in CI on every push
-├── docs/            # Learning log
+├── projects/
+│   ├── 01_turbofan_rul/          # earlier work: C-MAPSS RUL (complete)
+│   ├── 02_telemetry_anomaly/     # P1: SMAP/MSL detector (T1-T5 done, U1-U5 next)
+│   ├── 03_cfd_icing_surrogate/   # parked
+│   ├── 04_aviation_rag/          # parked
+│   ├── 05_bitflip_robustness/    # P2
+│   ├── 06_rta_shield/            # P3 (Python 3.10)
+│   └── 07_ops_agent_eval/        # P4
+├── evals/           # P4 flight rules and scenarios
+├── experiments/     # one log per run
+├── docs/
+│   ├── context/     # thesis, ladder, reading list, templates
+│   ├── journal/     # weekly entries (published)
+│   ├── writeups/    # finished projects (published)
+│   └── opportunities/
+├── foundations/     # P1-P5: the build-up track, physics tools to a first classifier
+├── tests/           # repo-wide checks, run in CI on every push
 └── requirements.txt
 ```
 

@@ -1,0 +1,10 @@
+# GitHub Pages (Jekyll) config for the /docs folder.
+# Only the journal and the write-ups are meant to be published.
+title: Space AI Safety
+description: Making ML safe enough to trust on a spacecraft. Journal and project write-ups.
+markdown: kramdown
+exclude:
+  - context/
+  - superpowers/
+  - opportunities/
+  - learning_log.md
