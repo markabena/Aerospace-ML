@@ -1,0 +1,2 @@
+# P4 dependencies. Pinned when the first phase (A2) starts.
+pytest==9.2.0
