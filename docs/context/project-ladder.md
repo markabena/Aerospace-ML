@@ -69,7 +69,7 @@ Target: all four projects done by 23 May 2027. If a project slips, push the late
 ### P1: Calibrated telemetry uncertainty (8 Dec 2026 – 17 Jan 2027)
 | Week | Work | Issue |
 |---|---|---|
-| 8–13 Dec | Wu & Keogh one-liner baseline (minutes, CPU). U1: ESA-ADB access and licence; choose a subset (see note) | #5 |
+| 8–13 Dec | Wu & Keogh one-liner baseline (minutes, CPU). U1: ESA-ADB access and licence; choose a subset (see note) | #30, #5 |
 | 14–20 Dec | U2: retrain with MC dropout overnight (about 3 h training plus 1–2 h inference); coverage vs nominal | #6 |
 | 21–27 Dec | U3: split-conformal (minutes, no retraining). U4: confidence vs error per event | #7, #8 |
 | 28 Dec – 10 Jan | U5: repeat on the ESA-ADB subset, on Kaggle. Most likely step to slip | #9 |
