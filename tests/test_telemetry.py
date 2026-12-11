@@ -15,7 +15,8 @@ TELEMETRY = PROJECTS / "02_telemetry_anomaly"
                                     "test_run_causal_ablation.py",
                                     "test_run_t3.py", "test_run_t4.py", "test_run_t5.py",
                                     "test_compare_methods.py", "test_published_benchmarks.py",
-                                    "test_download_esa_adb.py", "test_one_liners.py"])
+                                    "test_download_esa_adb.py", "test_one_liners.py",
+                                    "test_intervals.py"])
 def test_telemetry_suite(script):
     subprocess.run([sys.executable, "tests/make_mock_data.py"], cwd=TELEMETRY,
                    check=True, capture_output=True)
@@ -48,3 +49,19 @@ def test_training_suite():
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
     assert "ALL TRAINING TESTS PASSED" in result.stdout
+
+
+def test_mc_dropout_suite():
+    pytest.importorskip("torch")
+    result = subprocess.run([sys.executable, "tests/test_mc_dropout.py"], cwd=TELEMETRY,
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
+    assert "ALL MC DROPOUT TESTS PASSED" in result.stdout
+
+
+def test_run_mc_dropout_suite():
+    pytest.importorskip("torch")
+    result = subprocess.run([sys.executable, "tests/test_run_mc_dropout.py"], cwd=TELEMETRY,
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
+    assert "ALL RUN MC DROPOUT TESTS PASSED" in result.stdout
