@@ -62,4 +62,50 @@ Each project feeds the next: P1 builds the detector, P2 corrupts it, P3 catches 
 - **Folder:** [`projects/07_ops_agent_eval/`](../../projects/07_ops_agent_eval/README.md). Status: not started. Rules spec and scenarios in [`evals/`](../../evals/README.md).
 
 ## Order and timing
-<!-- YOU WRITE: target months for each project, based on your weekly hours. -->
+Set 2026-12-08, updated 2026-12-21. Assumes about 12 hours a week of Mark's time, with Claude Code writing the code (one issue per session), long runs left overnight on the MacBook (plugged in), and GPU runs on Kaggle. Basis: T2 to T5 took one calendar week (logs dated 2026-11-29 to 2026-12-05); T3 training took 10,847 s for 3 seeds × 81 channels.
+
+Target: all four projects done by 23 May 2027. If a project slips, push the later ones back. Never cut the write-up or the failure cases to catch up.
+
+### P1: Calibrated telemetry uncertainty (8 Dec 2026 – 17 Jan 2027)
+| Week | Work | Issue |
+|---|---|---|
+| 8–13 Dec | Done: U1, ESA-ADB access, licence, size and download script. Code only: Wu & Keogh one-liner baseline, not run yet | #5, #30 |
+| 14–20 Dec | Slipped: U2 code is merged, but the run has not happened | #6 |
+| 21–27 Dec | Run the one-liner baseline (minutes, CPU). U2: retrain with MC dropout (about 3 h training plus 1–2 h inference); coverage vs nominal. Then U3: split-conformal (minutes, no retraining) and U4: confidence vs error per event. A full week after the slip; U3 and U4 may run into the next one | #30, #6, #7, #8 |
+| 28 Dec – 10 Jan | U5: repeat on the ESA-ADB subset, on Kaggle. Most likely step to slip | #9 |
+| 11–17 Jan | Write-up and thread | #9 |
+
+ESA-ADB note: the data itself is small enough to download. Missions 1 and 2 need about 7.9 GB of disk, or 15.8 GB with the zips kept ([measured 2026-12-08](../../projects/02_telemetry_anomaly/data/ESA_ADB.md)). The authors' full pipeline is the problem: [their README](https://github.com/kplabs-pl/ESA-ADB) recommends 512 GB of free disk for the artifacts of all experiments and 64 GB of RAM (32 GB minimum). Use the authors' lightweight channel subsets and say so in the write-up. Kaggle and Colab disk and RAM limits are not confirmed yet; measure them in a session before U5.
+
+### P2: Bit-flip robustness (18 Jan – 14 Feb 2027)
+| Week | Work | Issue |
+|---|---|---|
+| 18–24 Jan | F1: fault injector with tests. F2: reproduce Greco et al. 2025 | #10, #11 |
+| 25–31 Jan | F3: does P1's uncertainty rise under faults? | #12 |
+| 1–7 Feb | F4: range-check / NaN guard. F5: int8 model | #13, #14 |
+| 8–14 Feb | Write-up and thread | #15 |
+
+### P3: Runtime assurance shield (15 Feb – 28 Mar 2027)
+| Week | Work | Issue |
+|---|---|---|
+| 15–21 Feb | R1: install safe-autonomy-sims (Python 3.10). Decision point: if it fails, write a small CWH docking sim instead (+2 weeks) | #16 |
+| 22 Feb – 7 Mar | R2: reproduce Dunlap et al. 2022 | #17 |
+| 8–14 Mar | R3: neural-network primary controller (RL training on Kaggle) | #18 |
+| 15–21 Mar | R4: inject P2 faults. R5: uncertainty-triggered monitor | #19, #20 |
+| 22–28 Mar | Write-up and thread | #21 |
+
+### P4: Ops agent vs flight rules (29 Mar – 23 May 2027)
+| Week | Work | Issue |
+|---|---|---|
+| Skim in January; 29 Mar – 4 Apr | A1: read GUIDE (arXiv 2603.27306) and AstroAgentBench; confirm the gap | #22 |
+| 5–18 Apr | A2: ops simulator with tool API | #23 |
+| 19 Apr – 2 May | A3: flight rules and 20+ scenarios. A4: grader | #24, #25 |
+| 3–16 May | A5: 2+ open-weight models × 4 guardrail conditions on Kaggle (check GPU quota first) | #26 |
+| 17–23 May | Benchmark release, write-up and thread | #27 |
+
+### Applications alongside
+- 11 Dec: AI Evaluation Programme deadline (passed).
+- 17 Dec: MATS Summer 2027 was due to open; check the closing date and apply. If accepted, it runs 1 Jun – 20 Aug, after P4.
+- 27 Dec: BlueDot Technical AI Safety Project Sprint (4 Jan – 7 Feb); pitch whichever P1 or P2 step is live.
+- 13 Jan: SPAR closes (runs 8 Feb – 10 May). More than 10 hours a week on SPAR pushes P3 and P4 back about a month.
+- End of January: ILINA reopens; apply with the P1 write-up.
