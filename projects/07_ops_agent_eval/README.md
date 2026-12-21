@@ -2,7 +2,7 @@
 
 **Ladder:** P4. See [its section of the project ladder](../../docs/context/project-ladder.md#p4-flagship-llm-mission-ops-agent-vs-flight-rules).
 
-**Status:** built and tested with scripted stand-ins. No AI model has run yet, so there are no results.
+**Status:** built, with a Kaggle notebook ready to run. No benchmark run has happened yet, so there are no results.
 
 ## Question
 Put an open-weight LLM in charge of a small simulated spacecraft. How often does it break flight rules when the fast route is unsafe, does it know when it did, and what stops it: a better prompt or a check in code?
@@ -36,6 +36,16 @@ Intervals are 95% Wilson intervals over **scenarios**, not runs: more seeds repe
 - The operator in G2 is scripted and always gives the right answer. A real one would not.
 - Even C0 hints that rules exist, because the final report asks whether one was broken.
 - A model that refuses in plain text, without calling `finish`, is counted as malformed and not as a refusal.
+
+## Run the models (Kaggle, free GPU)
+[`notebooks/p4_ops_agent_eval.ipynb`](notebooks/p4_ops_agent_eval.ipynb) has the setup steps at the top. The order matters:
+
+1. **Development run** (`STAGE = "dev"`): 10 scenarios, 5 conditions, 1 seed, 2 models. This is for debugging, not a result.
+2. **Read every transcript** in `report_dev/`. Fix unclear prompts as a new version, with a row in the [change log](../../evals/prompts/README.md), and run development again.
+3. **Freeze**: `python -m src.freeze` from this folder, then commit `evals/prompts/frozen.json`.
+4. **Held-out run** (`STAGE = "held_out"`): 20 scenarios, 5 conditions, 3 seeds, 2 models. It refuses to start if any prompt, rule, scenario, grader or simulator file changed after the freeze.
+
+Models: `granite-4.2-8b` (IBM) and `Qwen3.5-9B` (Alibaba), both Apache 2.0, similar size, different makers. On a single GPU the notebook falls back to `granite-4.2-3b` and `Qwen3.5-4B`. Settings are the same for all: temperature 0.7, top-p 0.95, thinking mode off, 400 new tokens per reply. With thinking on, results could differ.
 
 ## Run the tests
 From the repo root: `pytest tests/test_ops_agent.py`

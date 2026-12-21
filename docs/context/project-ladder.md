@@ -60,7 +60,7 @@ Each project feeds the next: P1 builds the detector, P2 corrupts it, P3 catches 
 - **Compute:** open-weight models on Kaggle, or free API tiers; budget tokens first.
 - **Done when:** a public benchmark with scenarios, a grader and results for 2+ models.
 - **Folder:** [`projects/07_ops_agent_eval/`](../../projects/07_ops_agent_eval/README.md). Rules, scenarios, prompts and grader in [`evals/`](../../evals/README.md).
-- **Status: built, not run.** Simulator, agent loop, 30 scenarios, checker, grader and prompts exist and are tested with scripted stand-ins (21 Dec 2026, ahead of the timeline below). No model has run and there are no results. Still open: reading GUIDE and AstroAgentBench properly (#22), then the model runs (#26).
+- **Status: built, not run.** Simulator, agent loop, 30 scenarios, checker, grader and prompts exist and are tested with scripted stand-ins (21 Dec 2026, ahead of the timeline below). The Kaggle notebook for the model runs is ready. No benchmark run has happened and there are no results. Still open: reading GUIDE and AstroAgentBench properly (#22), then the model runs (#26).
 
 ## Order and timing
 Set 2026-12-08, updated 2026-12-21. Assumes about 12 hours a week of Mark's time, with Claude Code writing the code (one issue per session), long runs left overnight on the MacBook (plugged in), and GPU runs on Kaggle. Basis: T2 to T5 took one calendar week (logs dated 2026-11-29 to 2026-12-05); T3 training took 10,847 s for 3 seeds × 81 channels.
