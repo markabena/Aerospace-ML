@@ -60,3 +60,22 @@ Partial: access and licence support using ESA-ADB in P1 on free compute; the siz
 ## Notes
 - ESA-ADB's own scoring (corrected event-wise F0.5, alarming precision, ADTQC, affiliation) differs from Hundman event-level scoring; decide in U5 whether to report both.
 - A Kaggle competition uses this data (kaggle.com/competitions/esa-adb-challenge); its rules were not readable here and it is not needed, since Zenodo is open.
+
+## Correction (2026-12-21)
+Added after the fact; everything above is left as first written. It supersedes `status: partial`, the front-matter verdict, and the first two items under MISSING.
+
+- **Status: complete.** `--inspect` was run on 2026-12-08 on Mark's machine for Missions 1, 2 and 3. The numbers were committed to `data/ESA_ADB.md` in b0e4af3 (PR #33) but not to this log. Script version: 4904571, the only one committed. Runtime: MISSING.
+- **Measured sizes**, copied from [`data/ESA_ADB.md`](../projects/02_telemetry_anomaly/data/ESA_ADB.md):
+
+| | Archive (bytes) | Uncompressed contents (bytes) | Files | Channel / telecommand files | Top-level folder |
+|---|---|---|---|---|---|
+| Mission1 | 3,776,246,073 | 3,776,363,122 | 778 | 76 / 698 | `ESA-Mission1` |
+| Mission2 | 4,098,539,932 | 4,099,243,187 | 228 | 100 / 123 | `ESA-Mission2` |
+| Mission3 | 3,734,403,444 | 3,734,582,483 | 51 | 48 / 0 | `ESA-Mission3` |
+| Mission1 + 2 | 7,874,786,005 | 7,875,606,309 | | | |
+
+- **Disk needed for Mission1 + 2:** about 15.8 GB at peak with the zips kept, about 7.9 GB with `--delete-zip`.
+- **HTTP Range:** Zenodo honours it. Inferred from the run finishing, since the script stops on any answer other than 206.
+- **Failure case 1 (size discrepancy) is resolved:** GiB vs GB. The archives are 3.52 and 3.82 GiB, within rounding of the paper's 3.51 and 3.81.
+- **Still MISSING:** Kaggle and Colab disk and RAM quotas from official docs (looked for again on 2026-12-21, not found in readable form), and the size of the channel pickles once the inner per-channel zips are opened. Check both at the start of U5, before the full download.
+- **Verdict:** supports for access, licence and size. The fit on free compute is expected on the authors' lightweight channel subsets, not measured.
