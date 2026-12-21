@@ -17,9 +17,28 @@ not confirmed there is marked unverified.
 | Paper | Kotowski et al., DMLR 2026; arXiv v2 2025-08-17 | [arXiv:2406.17826](https://arxiv.org/abs/2406.17826), [DMLR PDF](https://data.mlr.press/assets/pdf/v03-23.pdf) |
 
 The paper (Table 1) gives compressed sizes of 3.51 GB (Mission1) and 3.81 GB
-(Mission2). Zenodo shows 3.8 and 4.1 GB. The gap is probably GiB vs GB, or
-the v2 files differ from the ones the paper describes: **unverified**. Neither
-source gives the uncompressed size. `--inspect` measures it.
+(Mission2). Zenodo shows 3.8 and 4.1 GB. The gap is GiB vs GB: the measured
+archives below are 3.52 GiB and 3.82 GiB, within rounding of the paper's figures.
+
+### Measured sizes (`--inspect`, run 2026-12-08 on Mark's machine)
+
+Read from each zip's central directory with HTTP Range requests; nothing was
+downloaded or unpacked.
+
+| | Archive (bytes) | Uncompressed contents (bytes) | Files | Channel / telecommand files | Top-level folder |
+|---|---|---|---|---|---|
+| Mission1 | 3,776,246,073 | 3,776,363,122 | 778 | 76 / 698 | `ESA-Mission1` |
+| Mission2 | 4,098,539,932 | 4,099,243,187 | 228 | 100 / 123 | `ESA-Mission2` |
+| Mission3 | 3,734,403,444 | 3,734,582,483 | 51 | 48 / 0 | `ESA-Mission3` |
+| Mission1 + 2 | 7,874,786,005 | 7,875,606,309 | | | |
+
+Uncompressed is almost equal to compressed because the outer zip mostly holds
+files that are already compressed (each `channels/channel_N.zip` and
+`telecommands/<name>.zip` is its own zip). So extracting the outer archive
+yields about 7.9 GB for Mission1 + 2. Channel and telecommand counts match
+paper Table 1. The size of the pickles once the inner per-channel zips are
+opened is **not measured**: the central directory of the outer zip does not
+show it.
 
 ## What is in it (paper Table 1, p. 6; Mission3 is not in the benchmark)
 
@@ -58,7 +77,7 @@ refuses `..` and absolute paths. Re-running is safe.
 ```
 data/raw/esa_adb/
 ├── zips/ESA-Mission{1,2}.zip     (removed with --delete-zip)
-└── ESA-Mission1/                 (top-level folder name: unverified until --inspect)
+└── ESA-Mission1/                 (top-level folder name confirmed by --inspect)
     ├── channels/channel_N.zip    (one pandas pickle per channel, zip-compressed)
     ├── telecommands/<name>.zip
     ├── labels.csv                (ID, Channel, StartTime, EndTime)
@@ -71,8 +90,10 @@ Unpickling runs code. Only load files from a zip that passed the MD5 check.
 
 ## Free compute fit
 
-- **Disk:** the zips alone are about 7.9 GB for the two benchmark missions. The
-  uncompressed size is MISSING until `--inspect` is run. Kaggle and Colab
+- **Disk:** the zips are 7.87 GB for the two benchmark missions and the
+  extracted outer contents another 7.88 GB (measured, see above), so about
+  15.8 GB peak with zips kept, about 7.9 GB with `--delete-zip`. The
+  in-memory size of the decompressed channel pickles is not measured. Kaggle and Colab
   disk quotas are not confirmed from official docs here: **unverified**.
 - **RAM:** the authors recommend 64 GB (32 GB minimum) for their full
   pipeline, which preprocesses all channels to CSV. Free Colab and Kaggle
