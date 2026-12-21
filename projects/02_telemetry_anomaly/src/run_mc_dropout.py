@@ -9,8 +9,11 @@ For each (seed, distinct channel) we:
      validation window, and save mu, sigma, the dropout-off forecast and the
      true value (``mc.npz``).
 Then, from the saved files only, for every label row:
-  4. build Gaussian intervals at 19 levels (0.05 to 0.95) with two sigmas,
-     ``mc`` (dropout spread only) and ``mc+noise`` (plus the validation RMSE);
+  4. build Gaussian intervals at 19 levels (0.05 to 0.95) with three sigmas:
+     ``mc`` (dropout spread only), ``mc+noise`` (plus the validation RMSE) and
+     ``noise``, the trivial baseline: the dropout-off forecast +/- one constant,
+     its own validation RMSE. If ``mc+noise`` is no better calibrated than
+     ``noise``, dropout added nothing;
   5. measure coverage separately on normal points and on labelled-anomaly
      points, mean interval width, and the calibration error;
   6. as a check that the retrained models match T3, score the dropout-off
@@ -28,11 +31,12 @@ Outputs (results/):
 
 Built for an overnight run, like run_lstm: resumable (a (seed, channel) with
 an ``mc.npz`` is skipped) and ``--summarise-only`` rebuilds every result
-file from the saved arrays.
+file from the saved arrays. ``--max-hours`` stops cleanly between channels, for
+free GPU sessions with a time limit; run the same command again to carry on.
 
 Run:  python -m src.run_mc_dropout [--seeds 0 1 2] [--channels P-1 ...]
                                    [--n-samples 50] [--device cpu|mps|cuda]
-                                   [--summarise-only]
+                                   [--max-hours H] [--summarise-only]
 """
 
 import argparse
@@ -47,7 +51,7 @@ import pandas as pd
 from src import config, data_loader, evaluate, intervals
 
 SEEDS = (0, 1, 2)
-VARIANTS = ("mc", "mc+noise")
+VARIANTS = ("mc", "mc+noise", "noise")
 PROCESSED_SUBDIR = "u2_mc"
 RUN_COLS = ["seed", "chan_id", "spacecraft", "n_train", "n_test", "epochs_run",
             "best_val_loss", "train_seconds", "mc_seconds", "n_samples", "device"]
@@ -72,16 +76,26 @@ def _pick_device(device):
 
 
 def _append_run(path, row):
-    """Append one row to the runs log under a file lock, fsynced (as in run_lstm)."""
+    """Append one row to the runs log under a file lock, fsynced (as in run_lstm).
+
+    Some mounted drives (network or FUSE, such as Google Drive on Colab) may
+    refuse file locks. The lock only guards against two runs writing at once,
+    so without one we write anyway rather than lose a trained channel.
+    """
     with open(path, "a", newline="") as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            locked = True
+        except OSError:
+            locked = False
         try:
             header = f.tell() == 0
             pd.DataFrame([row], columns=RUN_COLS).to_csv(f, header=header, index=False)
             f.flush()
             os.fsync(f.fileno())
         finally:
-            fcntl.flock(f, fcntl.LOCK_UN)
+            if locked:
+                fcntl.flock(f, fcntl.LOCK_UN)
 
 
 def _save_npz_atomic(path, **arrays):
@@ -92,8 +106,12 @@ def _save_npz_atomic(path, **arrays):
 
 
 def train_and_sample(seeds, chans, spacecraft, data_dir, root, runs_path, device,
-                     n_samples, epochs=None, l_s=config.L_S, n_pred=config.N_PREDICTIONS):
-    """Train, save weights and MC-dropout outputs for every missing (seed, channel)."""
+                     n_samples, epochs=None, l_s=config.L_S, n_pred=config.N_PREDICTIONS,
+                     max_hours=None):
+    """Train, save weights and MC-dropout outputs for every missing (seed, channel).
+
+    With ``max_hours``, no new channel is started after that many hours.
+    """
     import torch
     from src import mc_dropout
     from src.lstm_forecaster import train_forecaster
@@ -108,6 +126,10 @@ def train_and_sample(seeds, chans, spacecraft, data_dir, root, runs_path, device
                 print(f"seed {seed} channel {i}/{len(chans)} {chan} skipped (mc.npz exists)",
                       flush=True)
                 continue
+            if max_hours is not None and time.time() - t_all >= max_hours * 3600:
+                print(f"STOPPED at --max-hours {max_hours} before seed {seed} {chan}; "
+                      "run the same command again to finish", flush=True)
+                return
             train, test = data_loader.load_channel(chan, data_dir)
             model, info = train_forecaster(train, seed=seed, device=device, epochs=epochs,
                                            l_s=l_s, n_pred=n_pred)
@@ -134,23 +156,27 @@ def train_and_sample(seeds, chans, spacecraft, data_dir, root, runs_path, device
                   f"elapsed={(time.time() - t_all) / 60:.1f}min", flush=True)
 
 
-def _sigmas(d):
-    """{"mc": sigma_mc, "mc+noise": total sigma} for one channel's saved arrays."""
+def _variants(d):
+    """{variant: (centre, sigma)} for one channel's saved arrays, plus the noise sigma."""
     noise = intervals.noise_sigma(d["val_y"], d["val_mu"])
+    noise_det = intervals.noise_sigma(d["val_y"], d["val_det"])
     s_mc = d["test_sigma"]
-    s_tot = intervals.total_sigma(s_mc, 0.0 if np.isnan(noise) else noise)
-    return {"mc": s_mc, "mc+noise": s_tot}, noise
+    return {
+        "mc": (d["test_mu"], s_mc),
+        "mc+noise": (d["test_mu"], intervals.total_sigma(s_mc, np.nan_to_num(noise))),
+        "noise": (d["test_det"], np.full(len(s_mc), np.nan_to_num(noise_det))),
+    }, noise
 
 
 def coverage_rows(d, lab, label_row, seed, l_s=config.L_S):
     """Coverage rows for one label row (all variants and levels) plus its F1 check row."""
-    y, mu = d["test_y"], d["test_mu"]
+    y = d["test_y"]
     n_test = len(y) + l_s
     anom = intervals.label_mask(n_test, lab["sequences"], l_s)
     normal = ~anom
-    sigmas, noise = _sigmas(d)
+    variants, noise = _variants(d)
     rows = []
-    for variant, sig in sigmas.items():
+    for variant, (mu, sig) in variants.items():
         for level in intervals.CALIBRATION_LEVELS:
             c = intervals.covered(y, mu, sig, level)
             rows.append({"seed": seed, "chan_id": lab["chan_id"],
@@ -219,11 +245,12 @@ def summarise(cov, checks):
 
 def summarise_saved(seeds, labels, root, out_dir, l_s=config.L_S):
     """Rebuild every result file from the saved mc.npz files."""
-    cov_rows, checks = [], []
+    cov_rows, checks, missing = [], [], []
     for seed in seeds:
         for label_row, lab in labels.iterrows():
             npz = root / f"seed{seed}" / lab["chan_id"] / "mc.npz"
             if not npz.exists():
+                missing.append((seed, lab["chan_id"]))
                 continue
             with np.load(npz, allow_pickle=False) as f:
                 d = {k: f[k] for k in f.files}
@@ -232,6 +259,10 @@ def summarise_saved(seeds, labels, root, out_dir, l_s=config.L_S):
             checks.append(check)
     if not cov_rows:
         raise FileNotFoundError(f"no mc.npz files under {root}; run without --summarise-only first")
+    if missing:
+        print(f"WARNING: INCOMPLETE RUN. {len(missing)} of {len(seeds) * len(labels)} "
+              "(seed, label row) pairs have no results yet, so the mean and std rows mix "
+              "different channel sets. Finish the run (same command) before using them.")
     cov = pd.DataFrame(cov_rows)
     cov_summary, calib = summarise(cov, pd.DataFrame(checks))
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -246,7 +277,7 @@ def summarise_saved(seeds, labels, root, out_dir, l_s=config.L_S):
 
 def main(seeds=SEEDS, channels=None, n_samples=None, device=None, epochs=None,
          data_dir=None, labels_path=None, out_dir=None, processed_dir=None,
-         summarise_only=False, l_s=config.L_S, n_pred=config.N_PREDICTIONS):
+         summarise_only=False, l_s=config.L_S, n_pred=config.N_PREDICTIONS, max_hours=None):
     out_dir = Path(out_dir) if out_dir is not None else config.RESULTS_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
     root = _root(processed_dir)
@@ -259,7 +290,8 @@ def main(seeds=SEEDS, channels=None, n_samples=None, device=None, epochs=None,
         from src import mc_dropout
         n_samples = mc_dropout.N_SAMPLES if n_samples is None else n_samples
         train_and_sample(seeds, chans, spacecraft, data_dir, root,
-                         out_dir / "u2_mc_runs.csv", device, n_samples, epochs, l_s, n_pred)
+                         out_dir / "u2_mc_runs.csv", device, n_samples, epochs, l_s, n_pred,
+                         max_hours)
     return summarise_saved(seeds, labels, root, out_dir, l_s)
 
 
@@ -269,10 +301,12 @@ def _cli():
     p.add_argument("--channels", nargs="+")
     p.add_argument("--n-samples", type=int)
     p.add_argument("--device")
+    p.add_argument("--max-hours", type=float,
+                   help="start no new channel after this many hours")
     p.add_argument("--summarise-only", action="store_true")
     a = p.parse_args()
     main(seeds=a.seeds, channels=a.channels, n_samples=a.n_samples, device=a.device,
-         summarise_only=a.summarise_only)
+         summarise_only=a.summarise_only, max_hours=a.max_hours)
 
 
 if __name__ == "__main__":

@@ -72,3 +72,16 @@ move the uncertainty.
   show whether conformal fixes it at the same width.
 - **Coverage is near nominal on anomalies too:** the intervals are too wide
   to help detection; note it for U4.
+
+## Added 2026-12-21, still before any result exists
+
+- **Trivial baseline, `noise`:** the dropout-off forecast +/- z times its own
+  validation RMSE, one constant width per channel. Issue #6 asks for a trivial
+  baseline. If `mc+noise` is no better calibrated than `noise`, dropout added
+  nothing to the intervals.
+- **Per-channel failures:** `src/report_mc_dropout.py` lists every label row's
+  90% coverage on normal points, worst first. Below 0.85 is overconfident,
+  above 0.95 underconfident (the 0.05 tolerance above, unchanged). It also
+  applies the 0.03 retrain check and draws the calibration curves.
+- **Where it runs:** `notebooks/u2_mc_dropout.ipynb` on Kaggle or Colab. It
+  stops cleanly before the session limit and resumes from its own output.
