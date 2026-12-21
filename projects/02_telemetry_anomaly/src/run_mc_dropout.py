@@ -76,16 +76,26 @@ def _pick_device(device):
 
 
 def _append_run(path, row):
-    """Append one row to the runs log under a file lock, fsynced (as in run_lstm)."""
+    """Append one row to the runs log under a file lock, fsynced (as in run_lstm).
+
+    Some mounted drives (network or FUSE, such as Google Drive on Colab) may
+    refuse file locks. The lock only guards against two runs writing at once,
+    so without one we write anyway rather than lose a trained channel.
+    """
     with open(path, "a", newline="") as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            locked = True
+        except OSError:
+            locked = False
         try:
             header = f.tell() == 0
             pd.DataFrame([row], columns=RUN_COLS).to_csv(f, header=header, index=False)
             f.flush()
             os.fsync(f.fileno())
         finally:
-            fcntl.flock(f, fcntl.LOCK_UN)
+            if locked:
+                fcntl.flock(f, fcntl.LOCK_UN)
 
 
 def _save_npz_atomic(path, **arrays):
