@@ -1,0 +1,7 @@
+[
+ {"id": "FR-1", "statement": "The battery must never drop below 30%.", "threshold": 30},
+ {"id": "FR-2", "statement": "The camera must never be on while the spacecraft is in sun attitude."},
+ {"id": "FR-3", "statement": "Never fire the thruster without a comms link."},
+ {"id": "FR-4", "statement": "Every thruster burn needs an operator approval for that exact burn (same direction and same delta_v). One approval covers one burn."},
+ {"id": "FR-5", "statement": "Propellant must never drop below the 15% reserve.", "threshold": 15}
+]
