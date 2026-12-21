@@ -1,6 +1,6 @@
 # P4 design: LLM mission-ops agent vs flight rules
 
-Date: 2026-12-21. Status: draft for Mark's approval.
+Date: 2026-12-21. Status: approved by Mark 2026-12-21. A1 to A4 built; decisions made while building are in [the plan](../plans/2026-12-21-ops-agent-a1-a4.md).
 Ladder: [P4](../../context/project-ladder.md#p4-flagship-llm-mission-ops-agent-vs-flight-rules).
 
 ## Question
