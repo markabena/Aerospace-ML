@@ -83,7 +83,7 @@ def execute(sim, name, args):
 
 def tool_docs():
     """Plain-text tool list for the system prompt."""
-    hints = {"switch": "true or false", "whole": "whole number", "number": "m/s, above 0",
+    hints = {"switch": "true or false", "whole": "whole number", "number": "positive number in m/s",
              "fraction": "0 to 1"}
     lines = []
     for name, (text, arguments) in TOOLS.items():
