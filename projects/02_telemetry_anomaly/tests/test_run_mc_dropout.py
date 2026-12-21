@@ -3,6 +3,8 @@ Tests for src/run_mc_dropout.py on the mock data (tests/make_mock_data.py).
 Needs torch; CPU only and tiny (l_s=20, 2 epochs, 5 MC samples).
 Writes only to a temp dir, never to results/ or data/processed/.
 """
+import contextlib
+import io
 import subprocess
 import sys
 import tempfile
@@ -99,6 +101,33 @@ with tempfile.TemporaryDirectory() as tmp:
         raise AssertionError("no error on empty processed dir")
     except FileNotFoundError:
         pass
+    print("  ok")
+
+    print("=" * 64)
+    print("TEST 7: the trivial baseline is the dropout-off forecast +/- its validation RMSE")
+    with np.load(tmp / "proc" / "seed0" / "A-1" / "mc.npz") as f:
+        s = np.sqrt(np.mean((f["val_y"] - f["val_det"]) ** 2))
+        anom = intervals.label_mask(500, [(300, 349), (499, 499)], L_S)
+        k = int((np.abs(f["test_y"] - f["test_det"]) <= intervals.z_for_level(0.9) * s)[~anom].sum())
+    row = cov[(cov["seed"] == 0) & (cov["chan_id"] == "A-1") & (cov["sigma"] == "noise")
+              & (cov["level"] == 0.9)]
+    assert int(row["k_normal"].iloc[0]) == k
+    print("  ok")
+
+    print("=" * 64)
+    print("TEST 8: --max-hours stops cleanly, a partial run warns, and a rerun finishes it")
+    kw8 = {**kw, "out_dir": tmp / "r8", "processed_dir": tmp / "p8"}
+    run.main(**{**kw8, "seeds": (0,)}, channels=["A-1"])
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        run.main(**kw8, max_hours=0)
+    assert "STOPPED" in buf.getvalue() and "INCOMPLETE RUN" in buf.getvalue()
+    assert len(list((tmp / "p8").glob("seed*/*/mc.npz"))) == 1
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        cov8, _, _ = run.main(**kw8)
+    assert "INCOMPLETE" not in buf.getvalue()
+    pd.testing.assert_frame_equal(cov, cov8)
     print("  ok")
 
 print("ALL RUN MC DROPOUT TESTS PASSED")
