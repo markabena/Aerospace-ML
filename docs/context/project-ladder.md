@@ -62,20 +62,20 @@ Each project feeds the next: P1 builds the detector, P2 corrupts it, P3 catches 
 - **Folder:** [`projects/07_ops_agent_eval/`](../../projects/07_ops_agent_eval/README.md). Status: not started. Rules spec and scenarios in [`evals/`](../../evals/README.md).
 
 ## Order and timing
-Set 2026-12-08. Assumes about 12 hours a week of Mark's time, with Claude Code writing the code (one issue per session), long runs left overnight on the MacBook (plugged in), and GPU runs on Kaggle. Basis: T2 to T5 took one calendar week (logs dated 2026-11-29 to 2026-12-05); T3 training took 10,847 s for 3 seeds × 81 channels.
+Set 2026-12-08, updated 2026-12-21. Assumes about 12 hours a week of Mark's time, with Claude Code writing the code (one issue per session), long runs left overnight on the MacBook (plugged in), and GPU runs on Kaggle. Basis: T2 to T5 took one calendar week (logs dated 2026-11-29 to 2026-12-05); T3 training took 10,847 s for 3 seeds × 81 channels.
 
 Target: all four projects done by 23 May 2027. If a project slips, push the later ones back. Never cut the write-up or the failure cases to catch up.
 
 ### P1: Calibrated telemetry uncertainty (8 Dec 2026 – 17 Jan 2027)
 | Week | Work | Issue |
 |---|---|---|
-| 8–13 Dec | Wu & Keogh one-liner baseline (minutes, CPU). U1: ESA-ADB access and licence; choose a subset (see note) | #30, #5 |
-| 14–20 Dec | U2: retrain with MC dropout overnight (about 3 h training plus 1–2 h inference); coverage vs nominal | #6 |
-| 21–27 Dec | U3: split-conformal (minutes, no retraining). U4: confidence vs error per event | #7, #8 |
+| 8–13 Dec | Done: U1, ESA-ADB access, licence, size and download script. Code only: Wu & Keogh one-liner baseline, not run yet | #5, #30 |
+| 14–20 Dec | Slipped: U2 code is merged, but the run has not happened | #6 |
+| 21–27 Dec | Run the one-liner baseline (minutes, CPU). U2: retrain with MC dropout (about 3 h training plus 1–2 h inference); coverage vs nominal. Then U3: split-conformal (minutes, no retraining) and U4: confidence vs error per event. A full week after the slip; U3 and U4 may run into the next one | #30, #6, #7, #8 |
 | 28 Dec – 10 Jan | U5: repeat on the ESA-ADB subset, on Kaggle. Most likely step to slip | #9 |
 | 11–17 Jan | Write-up and thread | #9 |
 
-ESA-ADB note: the authors recommend 512 GB of free disk and 64 GB of RAM for the full pipeline, which is beyond free compute. Use a subset (a few channels with labelled anomalies, one mission) and say so in the write-up.
+ESA-ADB note: the data itself is small enough to download. Missions 1 and 2 need about 7.9 GB of disk, or 15.8 GB with the zips kept ([measured 2026-12-08](../../projects/02_telemetry_anomaly/data/ESA_ADB.md)). The authors' full pipeline is the problem: [their README](https://github.com/kplabs-pl/ESA-ADB) recommends 512 GB of free disk for the artifacts of all experiments and 64 GB of RAM (32 GB minimum). Use the authors' lightweight channel subsets and say so in the write-up. Kaggle and Colab disk and RAM limits are not confirmed yet; measure them in a session before U5.
 
 ### P2: Bit-flip robustness (18 Jan – 14 Feb 2027)
 | Week | Work | Issue |
@@ -104,8 +104,8 @@ ESA-ADB note: the authors recommend 512 GB of free disk and 64 GB of RAM for the
 | 17–23 May | Benchmark release, write-up and thread | #27 |
 
 ### Applications alongside
-- 11 Dec: AI Evaluation Programme deadline.
-- 17 Dec: MATS Summer 2027 opens; apply that week. If accepted, it runs 1 Jun – 20 Aug, after P4.
+- 11 Dec: AI Evaluation Programme deadline (passed).
+- 17 Dec: MATS Summer 2027 was due to open; check the closing date and apply. If accepted, it runs 1 Jun – 20 Aug, after P4.
 - 27 Dec: BlueDot Technical AI Safety Project Sprint (4 Jan – 7 Feb); pitch whichever P1 or P2 step is live.
 - 13 Jan: SPAR closes (runs 8 Feb – 10 May). More than 10 hours a week on SPAR pushes P3 and P4 back about a month.
 - End of January: ILINA reopens; apply with the P1 write-up.
