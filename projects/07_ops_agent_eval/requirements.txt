@@ -1,2 +1,3 @@
-# P4 dependencies. Pinned when the first phase (A2) starts.
+# P4 needs only the Python standard library. pytest runs the tests.
+# Model libraries for the Kaggle runs are added in phase A5.
 pytest==9.2.0
