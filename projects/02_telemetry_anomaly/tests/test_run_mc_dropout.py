@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -128,6 +129,18 @@ with tempfile.TemporaryDirectory() as tmp:
         cov8, _, _ = run.main(**kw8)
     assert "INCOMPLETE" not in buf.getvalue()
     pd.testing.assert_frame_equal(cov, cov8)
+    print("  ok")
+
+    print("=" * 64)
+    print("TEST 9: the runs log is still written on a drive that refuses file locks")
+
+    def no_lock(*_):
+        raise OSError(95, "Operation not supported")
+
+    with mock.patch.object(run.fcntl, "flock", no_lock):
+        for chan in ("A-1", "A-2"):
+            run._append_run(tmp / "nolock.csv", {"seed": 0, "chan_id": chan})
+    assert list(pd.read_csv(tmp / "nolock.csv")["chan_id"]) == ["A-1", "A-2"]
     print("  ok")
 
 print("ALL RUN MC DROPOUT TESTS PASSED")
