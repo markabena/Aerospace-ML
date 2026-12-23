@@ -27,6 +27,7 @@ Each project feeds the next: P1 builds the detector, P2 corrupts it, P3 catches 
   - U2: MC-dropout predictive intervals on the existing LSTM; empirical coverage vs nominal (50/80/90/95%) per channel on SMAP/MSL, 3 seeds.
     - **Done 2026-12-21:** not calibrated. Dropout-only 90% intervals cover 0.747 ± 0.007 of normal points; dropout + noise covers 0.878 ± 0.007 pooled, but only 24 of 82 label rows are within 5 points of 90%, the same as a constant-width baseline. [Log](../../experiments/2026-12-21_p1_u2-mc-dropout.md)
   - U3: split-conformal intervals on the same forecaster; coverage plus event F1 vs the 0.770 baseline.
+    - **Done 2026-12-23:** not calibrated. 90% intervals cover 0.716 ± 0.016 of normal points, or 0.769 ± 0.005 when scaled by dropout spread (40 of 82 label rows within 5 points). Best event F1 0.517 ± 0.030, against 0.777 ± 0.008 for the published threshold on the same forecasts. [Log](../../experiments/2026-12-23_p1_u3-split-conformal.md)
   - U4: does confidence drop on missed and false-alarm events? (uncertainty vs error, per event)
   - U5: repeat U2-U4 on ESA-ADB; write-up and thread.
 
@@ -73,7 +74,7 @@ Target: all four projects done by 23 May 2027. If a project slips, push the late
 |---|---|---|
 | 8–13 Dec | Done: U1, ESA-ADB access, licence, size and download script. Code only: Wu & Keogh one-liner baseline, not run yet | #5, #30 |
 | 14–20 Dec | Slipped: U2 code is merged, but the run has not happened | #6 |
-| 21–27 Dec | Run the one-liner baseline (minutes, CPU). Done 21 Dec: U2, run on Colab in 0.86 h. Then U3: split-conformal (minutes, no retraining) and U4: confidence vs error per event. A full week after the slip; U3 and U4 may run into the next one | #30, #6, #7, #8 |
+| 21–27 Dec | Run the one-liner baseline (minutes, CPU). Done 21 Dec: U2, run on Colab in 0.86 h. Done 23 Dec: U3, split-conformal, on CPU. Then U4: confidence vs error per event. A full week after the slip; U4 may run into the next one | #30, #6, #7, #8 |
 | 28 Dec – 10 Jan | U5: repeat on the ESA-ADB subset, on Kaggle. Most likely step to slip | #9 |
 | 11–17 Jan | Write-up and thread | #9 |
 

@@ -431,6 +431,17 @@ Notes on the table:
 
 It is not calibrated. The pooled 0.878 hides channels at 0% (D-5, T-9), where the test signal sits at a different level from training and the model stays confident. Details and failure cases: [experiment log](../../experiments/2026-12-21_p1_u2-mc-dropout.md). Run it with [`notebooks/u2_mc_dropout.ipynb`](notebooks/u2_mc_dropout.ipynb).
 
+## Split-conformal intervals (U3)
+**2026-12-23.** Same forecasts, different intervals: make them just wide enough to have held 90% of the errors on held-out training data (3 seeds, normal test points).
+
+| Intervals | 90% coverage | Label rows within 5 points of 90% |
+|---|---|---|
+| Split conformal | 0.716 ± 0.016 | 28 of 82 |
+| Split conformal, scaled by dropout spread | 0.769 ± 0.005 | 40 of 82 |
+| Constant width (trivial baseline) | 0.807 ± 0.003 | 24 of 82 |
+
+Not calibrated either. The method is near nominal on held-out training data (0.91), and fails on the test set because the signals change. As a detector it scores event F1 0.517 ± 0.030 at best, against 0.777 ± 0.008 for the published threshold on the same forecasts. Details and failure cases: [experiment log](../../experiments/2026-12-23_p1_u3-split-conformal.md). Run it with `python -m src.run_conformal` (needs U2's saved arrays, no GPU).
+
 ## Limitations
 - **Labels.** The labels come from the operators' anomaly reports and are the benchmark's ground truth. Wu & Keogh argue that this benchmark's labels and anomaly density are flawed, and three channels here are about half anomalous. All our numbers inherit that.
 - **The threshold looks ahead.** The headline numbers use the published dynamic threshold, which can use up to 70 points after a flag. With a strictly causal threshold the forecaster's event F1 falls from 0.770 to 0.489 (T3 ablation). The causal version was not run for the autoencoder.
