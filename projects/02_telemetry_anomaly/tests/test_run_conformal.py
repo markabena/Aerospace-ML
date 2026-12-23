@@ -76,6 +76,14 @@ with tempfile.TemporaryDirectory() as tmp:
     assert {"mean", "std"} <= set(calib["seed"]) and set(run.VARIANTS) | {"noise"} <= set(calib["sigma"])
     print("  PASS")
 
+    print("TEST 4b: the shift table separates the stable channel from the moved one")
+    sh = pd.read_csv(out / "u3_shift.csv").set_index("chan_id")
+    assert (sh["n_cal"] == 999).all() and len(sh) == 6
+    assert (sh.loc["A-1", "share_outside_val_range"] < 0.05).all()
+    assert (sh.loc["M-1", "share_outside_val_range"] == 1).all()
+    assert (sh.loc["M-1", "median_error_test"] > 20 * sh.loc["M-1", "median_error_val"]).all()
+    print("  PASS")
+
     print("TEST 5: arrays that do not match U2's committed counts stop the run")
     bad = pd.DataFrame(u2_rows)
     bad.loc[3, "k_normal"] += 1

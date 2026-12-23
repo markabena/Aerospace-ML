@@ -13,6 +13,8 @@ table, and writes, in results/:
                              points, measure on odd ones
   u3_detection_channels.csv  event counts per (seed, label row, detector)
   u3_detection_summary.csv   precision, recall, F1, F0.5: per seed, mean, std
+  u3_shift.csv               added after the first results, to explain them: how
+                             far normal test points sit from the calibration ones
   u3_calibration.png         nominal vs empirical coverage
 
 The rules were fixed before any result:
@@ -108,6 +110,21 @@ def detection_rows(d, lab, label_row, seed):
     return rows
 
 
+def shift_row(d, lab, label_row, seed):
+    """Calibration against normal test points: values, errors, share out of range."""
+    y, yv = d["test_y"], d["val_y"]
+    normal = ~intervals.label_mask(len(y) + config.L_S, lab["sequences"], config.L_S)
+    y, e_test = y[normal], np.abs(y - d["test_det"])[normal]
+    return {"seed": seed, "chan_id": lab["chan_id"], "spacecraft": lab["spacecraft"],
+            "label_row": label_row, "n_cal": len(yv),
+            "val_constant": bool(np.ptp(yv) < 1e-9),
+            "median_value_val": np.median(yv), "median_value_test": np.median(y),
+            "median_error_val": np.median(np.abs(yv - d["val_det"])),
+            "median_error_test": np.median(e_test),
+            "share_outside_val_range":
+                float(((y < yv.min() - 1e-9) | (y > yv.max() + 1e-9)).mean())}
+
+
 def check_inputs(recomputed, committed):
     """The arrays must reproduce U2's committed counts exactly."""
     m = recomputed.merge(committed, on=KEYS, suffixes=("", "_u2"), how="outer", indicator=True)
@@ -176,7 +193,7 @@ def main(seeds=u2.SEEDS, labels=None, root=None, out_dir=None):
     out = Path(out_dir) if out_dir is not None else config.RESULTS_DIR
     committed = pd.read_csv(out / "u2_coverage_channels.csv")
 
-    again, cov, control, det = [], [], [], []
+    again, cov, control, det, shift = [], [], [], [], []
     for seed in seeds:
         for row, lab in labels.iterrows():
             d = _load(root, seed, lab["chan_id"])
@@ -185,6 +202,7 @@ def main(seeds=u2.SEEDS, labels=None, root=None, out_dir=None):
             cov += c
             control += k
             det += detection_rows(d, lab, int(row), seed)
+            shift.append(shift_row(d, lab, int(row), seed))
     check_inputs(pd.DataFrame(again), committed)
 
     cov, control, det = pd.DataFrame(cov), pd.DataFrame(control), pd.DataFrame(det)
@@ -201,6 +219,7 @@ def main(seeds=u2.SEEDS, labels=None, root=None, out_dir=None):
     control.to_csv(out / "u3_control.csv", index=False)
     det.to_csv(out / "u3_detection_channels.csv", index=False)
     det_summary.to_csv(out / "u3_detection_summary.csv", index=False)
+    pd.DataFrame(shift).to_csv(out / "u3_shift.csv", index=False)
     plot(everything, out / "u3_calibration.png")
 
     ctl = control[control["level"].isin(intervals.NOMINAL_LEVELS)]
