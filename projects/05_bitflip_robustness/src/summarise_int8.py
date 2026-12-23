@@ -87,9 +87,10 @@ def figure(fp32_curve, int8_curve, path):
             c = curve[(curve["mode"] == "single") & (curve["kind"] == kind)]
             ax.errorbar(c["bit"], 100 * c["detection_changed_mean"], 100 * c["detection_changed_sd"],
                         color=color, marker=marker, ms=5, lw=1.6, capsize=2, label=f"one {kind}")
-        ax.set(xlabel="Bit flipped", xticks=ticks, ylim=(0, None))
+        ax.set(xlabel="Bit flipped", xticks=ticks)
         ax.set_title(title, loc="left")
         ax.legend(frameon=False, loc="upper left")
+    axes[0].set_ylim(0, None)  # After all panels: the y axis is shared.
     axes[0].set_ylabel("Flips that silently change\ndetected events (%)")
     fig.savefig(path, dpi=160)
     plt.close(fig)
