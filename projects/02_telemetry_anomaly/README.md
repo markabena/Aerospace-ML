@@ -420,6 +420,17 @@ Notes on the table:
 
 **Runtime.** `python -m src.run_point_adjust` took 95 s on this machine (one measurement). It printed the same "Mean of empty slice" warnings from the D-13 window described in T3.
 
+## Prediction intervals (U2)
+**2026-12-21.** Does the forecaster know when it is unsure? We asked it for 90% intervals using MC dropout and counted how often the true value fell inside, on normal test points (3 seeds).
+
+| Intervals | 90% coverage | Label rows within 5 points of 90% |
+|---|---|---|
+| Dropout only | 0.747 ± 0.007 | 13 of 82 |
+| Dropout + validation noise | 0.878 ± 0.007 | 24 of 82 |
+| Constant width (trivial baseline) | 0.807 ± 0.003 | 24 of 82 |
+
+It is not calibrated. The pooled 0.878 hides channels at 0% (D-5, T-9), where the test signal sits at a different level from training and the model stays confident. Details and failure cases: [experiment log](../../experiments/2026-12-21_p1_u2-mc-dropout.md). Run it with [`notebooks/u2_mc_dropout.ipynb`](notebooks/u2_mc_dropout.ipynb).
+
 ## Limitations
 - **Labels.** The labels come from the operators' anomaly reports and are the benchmark's ground truth. Wu & Keogh argue that this benchmark's labels and anomaly density are flawed, and three channels here are about half anomalous. All our numbers inherit that.
 - **The threshold looks ahead.** The headline numbers use the published dynamic threshold, which can use up to 70 points after a flag. With a strictly causal threshold the forecaster's event F1 falls from 0.770 to 0.489 (T3 ablation). The causal version was not run for the autoencoder.
