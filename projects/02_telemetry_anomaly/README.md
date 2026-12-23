@@ -442,6 +442,16 @@ It is not calibrated. The pooled 0.878 hides channels at 0% (D-5, T-9), where th
 
 Not calibrated either. The method is near nominal on held-out training data (0.91), and fails on the test set because the signals change. As a detector it scores event F1 0.517 ± 0.030 at best, against 0.777 ± 0.008 for the published threshold on the same forecasts. Details and failure cases: [experiment log](../../experiments/2026-12-23_p1_u3-split-conformal.md). Run it with `python -m src.run_conformal` (needs U2's saved arrays, no GPU).
 
+## Confidence when the detector is wrong (U4)
+**2026-12-23.** For each event: is the dropout spread higher than in ordinary stretches of the same channel and length? A rank of 0.5 is ordinary, 1 is the least certain (3 seeds, published threshold).
+
+| Signal | Mean rank on missed events | AUROC, false against true alarms |
+|---|---|---|
+| Dropout spread | 0.487 ± 0.015 | 0.736 ± 0.030 |
+| Recent volatility (trivial baseline) | 0.764 ± 0.020 | 0.293 ± 0.026 |
+
+The model is as confident as usual on the anomalies it misses. It is less confident on false alarms than on true ones, but volatility with its sign reversed separates them about as well (0.707 ± 0.026, checked after the results). Details and failure cases: [experiment log](../../experiments/2026-12-23_p1_u4-confidence-on-errors.md). Run it with `python -m src.run_event_confidence` (needs U2's saved arrays, no GPU).
+
 ## Limitations
 - **Labels.** The labels come from the operators' anomaly reports and are the benchmark's ground truth. Wu & Keogh argue that this benchmark's labels and anomaly density are flawed, and three channels here are about half anomalous. All our numbers inherit that.
 - **The threshold looks ahead.** The headline numbers use the published dynamic threshold, which can use up to 70 points after a flag. With a strictly causal threshold the forecaster's event F1 falls from 0.770 to 0.489 (T3 ablation). The causal version was not run for the autoencoder.
