@@ -53,6 +53,20 @@ def test_checks_report_catches_and_false_alarms():
     assert t.loc[("sigma_reference", "single", "detection_changed"), "caught"] == 2
 
 
+def test_by_channel_counts_changed_and_worse():
+    t = sm.by_channel(rows()).iloc[0]
+    assert (t["n"], t["detection_changed"], t["worse"]) == (8, 3, 2)
+
+
+def test_per_stored_bit_weights_the_two_kinds_by_how_many_values_exist():
+    d = rows()
+    d = d[d["mode"] == "single"].assign(spacecraft="SMAP")
+    both = pd.concat([d, d.assign(kind="bias", outcome="negligible")])
+    r = sm.per_stored_bit(both)
+    n_w = 320 * (25 + 80) + 320 * 160 + 800
+    assert abs(r.iloc[0]["rate_mean"] - 0.375 * n_w / (n_w + 1290)) < 1e-9
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

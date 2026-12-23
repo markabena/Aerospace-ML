@@ -1,13 +1,18 @@
 """
-Tables and figure for the fp32 bit-flip sweep, from results/f1_fp32_faults.csv only.
+Tables and figure for the fp32 bit-flip runs, from results/f1_fp32_faults.csv (all
+12 bits) and results/f1_fp32_bit30.csv (more single weight flips at bit 30).
 
 Rates are computed per seed over all channels, then given as mean and SD
 (ddof=1) over seeds. Counts are pooled over seeds.
 
 Outputs (results/):
   f2_bit_curve.csv     outcome rates and Greco's SDC rate by mode, kind and bit
+  f2_bit30.csv         the same rates for the bit-30 run
+  f2_by_channel.csv    single flips per channel, to show how uneven they are
+  f2_per_stored_bit.csv  single-flip rate if every stored bit from 20 to 31 is equally likely
   f3_uncertainty.csv   does sigma rise, stay flat or fall, by outcome
   f4_checks.csv        what each check catches, and its false alarms on clean models
+In f3 and f4 the ``run`` column says which file a row comes from.
   f2_f3_fp32.png       the two main results
 
 Run from projects/05_bitflip_robustness:  python -m src.summarise_fp32
@@ -20,6 +25,7 @@ import pandas as pd
 RESULTS = Path(__file__).resolve().parent.parent / "results"
 OUTCOMES = ("loud", "detection_changed", "forecast_shifted", "negligible")
 CHANGES = ("rises", "flat", "falls", "nonfinite")
+N_BIAS_VALUES = 4 * 320 + 10          # stored bias values in one forecaster
 CHECKS = {"checksum": "checksum_alarm", "weight_range": "weight_range_alarm",
           "forecast_range": "forecast_range_alarm", "sigma_alarm": "sigma_alarm",
           "sigma_reference": "sigma_up"}
@@ -41,6 +47,29 @@ def bit_curve(df):
     out = pd.concat([f.groupby(keys).size().rename("n"), per_seed.mean().add_suffix("_mean"),
                      per_seed.std(ddof=1).add_suffix("_sd")], axis=1)
     return out.reset_index()
+
+
+def by_channel(df):
+    f = _prepare(df[df["mode"] == "single"])
+    g = f.groupby("chan_id")
+    return pd.concat([g.size().rename("n"),
+                      g[["detection_changed", "worse", "forecast_shifted"]].sum().astype(int)],
+                     axis=1).reset_index()
+
+
+def per_stored_bit(df):
+    """Silent detection changes per single flip, weights and biases mixed as they are stored."""
+    f = _prepare(df[df["mode"] == "single"])
+    n_cols = f["spacecraft"].map({"SMAP": 25, "MSL": 55})
+    n_weight = 320 * (n_cols + 80) + 320 * 160 + 800       # lstm1, lstm2, output layer
+    f["share"] = (n_weight / (n_weight + N_BIAS_VALUES)).where(f["kind"] == "weight",
+                                                             N_BIAS_VALUES / (n_weight + N_BIAS_VALUES))
+    rows = []
+    for col in ("detection_changed", "worse"):
+        cell = f.groupby(["seed", "chan_id", "kind"]).agg(rate=(col, "mean"), share=("share", "first"))
+        per_seed = (cell["rate"] * cell["share"]).groupby(["seed", "chan_id"]).sum().groupby("seed").mean()
+        rows.append({"outcome": col, "rate_mean": per_seed.mean(), "rate_sd": per_seed.std(ddof=1)})
+    return pd.DataFrame(rows)
 
 
 def uncertainty(df):
@@ -87,7 +116,7 @@ def figure(curve, unc, path):
     ink, muted = "#222222", "#666666"
     plt.rcParams.update({"font.size": 10, "axes.spines.top": False, "axes.spines.right": False,
                          "axes.edgecolor": muted, "text.color": ink, "axes.labelcolor": ink})
-    fig, (a, b) = plt.subplots(1, 2, figsize=(11, 4.2), layout="constrained")
+    fig, (a, b) = plt.subplots(1, 2, figsize=(12, 4.6), layout="constrained")
     for mode, kind, label, color, marker in (
             ("single", "weight", "one weight", "#2a6fbb", "o"),
             ("single", "bias", "one bias", "#c8612c", "s"),
@@ -100,36 +129,44 @@ def figure(curve, unc, path):
     a.legend(frameon=False, title="Values hit")
     a.set_title("How often the detector fails silently", loc="left")
 
-    u = unc[unc["mode"] == "single"]
-    names = [("detection_changed", "Detection\nchanged"), ("forecast_shifted", "Forecast\nshifted only")]
+    names = [("bit30", "single", "detection_changed", "One weight, bit 30:\ndetection changed"),
+             ("bit30", "single", "forecast_shifted", "One weight, bit 30:\nforecast shifted only"),
+             ("all_bits", "dense10", "detection_changed", "10% of values:\ndetection changed"),
+             ("all_bits", "dense10", "forecast_shifted", "10% of values:\nforecast shifted only")]
+    u = unc.set_index(["run", "mode", "outcome", "sigma_change"])
     left = [0.0] * len(names)
     for change, color in (("rises", "#2a6fbb"), ("flat", "#c9c9c9"), ("falls", "#c8612c"),
                           ("nonfinite", "#4b4b4b")):
-        t = u[u["sigma_change"] == change].set_index("outcome")
-        share = [100 * t.loc[o, "count"] / t.loc[o, "n"] if o in t.index else 0 for o, _ in names]
+        cells = [u.loc[(*key, change)] for *key, _ in names]
+        share = [100 * c["count"] / c["n"] for c in cells]
         if sum(share) == 0:
             continue
-        bars = b.barh([n for _, n in names], share, left=left, color=color, label=change,
-                      height=0.5, edgecolor="white")
+        bars = b.barh([f"{n[3]} (n={int(u.loc[(*n[:3], change), 'n'])})" for n in names], share, left=left, color=color, label=change,
+                      height=0.55, edgecolor="white")
         b.bar_label(bars, [f"{s:.0f}%" if s >= 6 else "" for s in share], label_type="center",
                     color="white" if color != "#c9c9c9" else ink)
         left = [x + s for x, s in zip(left, share)]
-    b.set(xlim=(0, 100), xlabel="Share of single-flip faults (%)")
+    b.set(xlim=(0, 100), xlabel="Share of faults (%)")
     b.invert_yaxis()
-    b.legend(frameon=False, ncols=4, loc="lower center", bbox_to_anchor=(0.5, -0.36))
+    b.legend(frameon=False, ncols=4, loc="lower center", bbox_to_anchor=(0.5, -0.3))
     b.set_title("What dropout uncertainty does when it happens", loc="left")
     fig.savefig(path, dpi=160)
     plt.close(fig)
 
 
 def main(results=RESULTS):
-    df = pd.read_csv(results / "f1_fp32_faults.csv")
-    curve, unc, chk = bit_curve(df), uncertainty(df), check_rates(df)
-    curve.to_csv(results / "f2_bit_curve.csv", index=False, float_format="%.4f")
-    unc.to_csv(results / "f3_uncertainty.csv", index=False, float_format="%.4f")
-    chk.to_csv(results / "f4_checks.csv", index=False, float_format="%.4f")
+    runs = {"all_bits": pd.read_csv(results / "f1_fp32_faults.csv"),
+            "bit30": pd.read_csv(results / "f1_fp32_bit30.csv")}
+    curve, bit30 = bit_curve(runs["all_bits"]), bit_curve(runs["bit30"])
+    unc, chk = (pd.concat([f(d).assign(run=r) for r, d in runs.items()], ignore_index=True)
+                for f in (uncertainty, check_rates))
+    chans = pd.concat([by_channel(d).assign(run=r) for r, d in runs.items()], ignore_index=True)
+    stored = per_stored_bit(runs["all_bits"])
+    for table, name in ((chans, "f2_by_channel"), (stored, "f2_per_stored_bit"), (curve, "f2_bit_curve"), (bit30, "f2_bit30"), (unc, "f3_uncertainty"),
+                        (chk, "f4_checks")):
+        table.to_csv(results / f"{name}.csv", index=False, float_format="%.5f")
     figure(curve, unc, results / "f2_f3_fp32.png")
-    return curve, unc, chk
+    return curve, bit30, chans, stored, unc, chk
 
 
 if __name__ == "__main__":
