@@ -10,14 +10,17 @@ mantissa, bits 23-30 the exponent and bit 31 the sign. Flipping an exponent
 bit from 0 to 1 multiplies the value by a power of two (2^128 for bit 30);
 from 1 to 0 it divides. That is why the high exponent bits do the damage.
 
-Only numpy is needed. A model is a plain dict {tensor name: float32 array}.
+Integers (int8 weights, int32 biases, see quantise.py) use two's complement:
+flipping bit k moves the value by 2^k steps, up or down.
+
+Only numpy is needed. A model is a plain dict {tensor name: array}.
 """
 
 from dataclasses import dataclass
 
 import numpy as np
 
-N_BITS = 32
+RAW = {np.dtype(np.float32): np.uint32, np.dtype(np.int32): np.uint32, np.dtype(np.int8): np.uint8}
 
 
 @dataclass(frozen=True)
@@ -28,17 +31,18 @@ class Fault:
 
 
 def flip_bit(values, indices, bit):
-    """Copy of a float32 array with one bit flipped at the given flat indices."""
+    """Copy of a float32, int32 or int8 array with one bit flipped at the given flat indices."""
     values = np.asarray(values)
-    if values.dtype != np.float32:
-        raise TypeError(f"expected float32, got {values.dtype}")
-    if not 0 <= bit < N_BITS:
-        raise ValueError(f"bit must be 0 to {N_BITS - 1}, got {bit}")
+    if values.dtype not in RAW:
+        raise TypeError(f"expected float32, int32 or int8, got {values.dtype}")
+    raw, n_bits = RAW[values.dtype], 8 * values.dtype.itemsize
+    if not 0 <= bit < n_bits:
+        raise ValueError(f"bit must be 0 to {n_bits - 1}, got {bit}")
     indices = np.asarray(indices, dtype=np.int64)
     if len(np.unique(indices)) != len(indices):
         raise ValueError("repeated index: two flips of the same bit cancel out")
     flat = values.reshape(-1).copy()
-    flat.view(np.uint32)[indices] ^= np.uint32(1) << np.uint32(bit)
+    flat.view(raw)[indices] ^= raw(1 << bit)
     return flat.reshape(values.shape)
 
 
@@ -58,10 +62,12 @@ def sample_single(state, kind, bit, rng):
     return Fault(bit, {names[t]: np.array([pos - (ends[t - 1] if t else 0)])})
 
 
-def sample_dense(state, share, bit, rng):
-    """The same bit flipped in ``share`` of the values of every tensor (at least one)."""
-    return Fault(bit, {k: rng.choice(v.size, max(1, round(share * v.size)), replace=False)
-                       for k, v in state.items()})
+def sample_dense(state, share, bit, rng, kind=None):
+    """The same bit flipped in ``share`` of the values of every tensor (at least one),
+    or only of the tensors of one kind."""
+    names = state if kind is None else tensors_of_kind(state, kind)
+    return Fault(bit, {k: rng.choice(state[k].size, max(1, round(share * state[k].size)),
+                                     replace=False) for k in names})
 
 
 def apply_fault(state, fault):
