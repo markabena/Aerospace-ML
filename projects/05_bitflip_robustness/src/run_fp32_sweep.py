@@ -14,6 +14,7 @@ Output: results/f1_fp32_faults.csv, one row per fault plus one "clean" row per m
 
 Run from projects/05_bitflip_robustness:
     python -m src.run_fp32_sweep [--workers 4] [--seeds 0 1 2] [--channels P-1 ...]
+    python -m src.run_fp32_sweep --bits 30 --n-weight 36 --n-bias 0 --n-dense 0 --name f1_fp32_bit30
 """
 
 import argparse
@@ -133,10 +134,10 @@ def run_model(job):
 
 def main(seeds=SEEDS, channels=CHANNELS, bits=BITS, n_weight=N_WEIGHT, n_bias=N_BIAS,
          n_dense=N_DENSE, data_dir=None, weights_dir=None, work_dir=None, results_dir=None,
-         workers=4):
+         workers=4, name="f1_fp32_faults"):
     data_dir = Path(data_dir or p1.P1_ROOT / "data" / "raw")
     weights_dir = Path(weights_dir or p1.P1_ROOT / "data" / "processed" / "u2_mc")
-    work_dir = Path(work_dir or PROJECT / "data" / "processed" / "fp32_sweep")
+    work_dir = Path(work_dir or PROJECT / "data" / "processed" / name)
     results_dir = Path(results_dir or PROJECT / "results")
     work_dir.mkdir(parents=True, exist_ok=True)
     results_dir.mkdir(parents=True, exist_ok=True)
@@ -148,7 +149,7 @@ def main(seeds=SEEDS, channels=CHANNELS, bits=BITS, n_weight=N_WEIGHT, n_bias=N_
     else:
         paths = [run_model(j) for j in jobs]
     df = pd.concat([pd.read_csv(p) for p in paths], ignore_index=True)
-    df.to_csv(results_dir / "f1_fp32_faults.csv", index=False, float_format="%.7g")
+    df.to_csv(results_dir / f"{name}.csv", index=False, float_format="%.7g")
     return df
 
 
@@ -156,6 +157,12 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
     ap.add_argument("--seeds", type=int, nargs="+", default=list(SEEDS))
     ap.add_argument("--channels", nargs="+", default=list(CHANNELS))
+    ap.add_argument("--bits", type=int, nargs="+", default=list(BITS))
+    ap.add_argument("--n-weight", type=int, default=N_WEIGHT, help="single weight flips per bit")
+    ap.add_argument("--n-bias", type=int, default=N_BIAS, help="single bias flips per bit")
+    ap.add_argument("--n-dense", type=int, default=N_DENSE, help="10%% runs per bit")
+    ap.add_argument("--name", default="f1_fp32_faults", help="results file and work folder name")
     ap.add_argument("--workers", type=int, default=4)
     a = ap.parse_args()
-    main(seeds=a.seeds, channels=a.channels, workers=a.workers)
+    main(seeds=a.seeds, channels=a.channels, bits=tuple(a.bits), n_weight=a.n_weight,
+         n_bias=a.n_bias, n_dense=a.n_dense, workers=a.workers, name=a.name)
