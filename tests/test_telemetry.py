@@ -19,7 +19,8 @@ TELEMETRY = PROJECTS / "02_telemetry_anomaly"
                                     "test_intervals.py", "test_report_mc_dropout.py",
                                     "test_conformal.py", "test_run_conformal.py",
                                     "test_event_confidence.py", "test_run_event_confidence.py",
-                                    "test_posthoc_event_confidence.py"])
+                                    "test_posthoc_event_confidence.py",
+                                    "test_esa_adb.py", "test_run_esa_fit.py"])
 def test_telemetry_suite(script):
     subprocess.run([sys.executable, "tests/make_mock_data.py"], cwd=TELEMETRY,
                    check=True, capture_output=True)
