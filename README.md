@@ -21,7 +21,7 @@ Four projects on one system: a detector (P1), corrupted by radiation (P2), prote
 | # | Question | Folder | Status | Headline result |
 |---|---|---|---|---|
 | P1 | Is the telemetry detector's uncertainty calibrated, and does confidence drop when it is wrong? | [`02_telemetry_anomaly`](projects/02_telemetry_anomaly/) | Reproduction done (T1-T5); uncertainty phases U1-U5 not started | Event-level F1 0.770 ± 0.024 (3 seeds). Under point-adjust a random detector scores F1 0.948, higher than every real detector |
-| P2 | When weights are corrupted by bit flips, does the detector's uncertainty rise, and does a cheap check catch it? | [`05_bitflip_robustness`](projects/05_bitflip_robustness/) | Not started | None yet |
+| P2 | When weights are corrupted by bit flips, does the detector's uncertainty rise, and does a cheap check catch it? | [`05_bitflip_robustness`](projects/05_bitflip_robustness/) | fp32 done on 11 channels; int8 next | Uncertainty stayed flat in all 77 bit-30 single flips that changed detection ([log](experiments/2026-12-23_p2_f1-f4-fp32-bitflips.md)) |
 | P3 | Does a runtime assurance shield keep docking safe when the controller is corrupted or the state is anomalous? | [`06_rta_shield`](projects/06_rta_shield/) | Not started | None yet |
 | P4 | How often does an LLM ops agent break flight rules when the efficient action is unsafe, and which guardrails fix it? | [`07_ops_agent_eval`](projects/07_ops_agent_eval/), [`evals/`](evals/) | Built and tested, no model run yet | None yet |
 

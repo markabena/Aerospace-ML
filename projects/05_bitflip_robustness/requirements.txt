@@ -1,3 +1,7 @@
-# P2 dependencies. Pinned when the first phase (F1) starts.
 numpy==2.4.6
+pandas==3.1.1
+matplotlib==3.11.2
 pytest==9.2.0
+# Only for forecasting with faulty weights (src/faulted_forecast.py). Not in
+# the root requirements, so CI skips the tests that need it.
+torch==2.15.0

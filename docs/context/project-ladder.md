@@ -40,7 +40,8 @@ Each project feeds the next: P1 builds the detector, P2 corrupts it, P3 catches 
 - **Already done, do not repeat:** accuracy vs bit position as the contribution (Li 2017; Greco 2025).
 - **Compute:** CPU is enough for most sweeps.
 - **Done when:** fault-to-uncertainty relationship measured; mitigation catch rate with false-alarm cost.
-- **Folder:** [`projects/05_bitflip_robustness/`](../../projects/05_bitflip_robustness/README.md). Status: not started.
+- **Folder:** [`projects/05_bitflip_robustness/`](../../projects/05_bitflip_robustness/README.md).
+- **Status: started early (23 Dec 2026).** F1 to F4 done for fp32 on 11 of 81 channels, 3 seeds. Single flips that change detection leave dropout uncertainty flat (0 of 77 rose at bit 30); a checksum or a weight range check catches them. [Log](../../experiments/2026-12-23_p2_f1-f4-fp32-bitflips.md). Still open: int8 (#14), write-up (#15).
 
 ## P3: Runtime assurance shield
 - **Question:** Does a Simplex shield still keep docking safe when the primary controller is corrupted (P2) or the state is anomalous (P1)?
