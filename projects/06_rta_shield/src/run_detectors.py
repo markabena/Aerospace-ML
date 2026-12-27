@@ -3,12 +3,13 @@ P3 R5: train P1's network on simulated docking runs, score it against checks
 that need no learning, then flip bits in its weights.
 Rules: docs/superpowers/plans/2026-12-27-rta-shield-r5-wrong-sensor-detector.md.
 
-Outputs: results/r5_alarms.csv (one row per run and detector), results/r5_training.csv,
+Outputs: results/r5_alarms.csv.gz (one row per run and detector), results/r5_training.csv,
 results/r5_flips.csv (one row per flip). Needs torch and the output of src.make_runs.
 
 Run from projects/06_rta_shield:
-    python -m src.run_detectors --part plain | net | flips [--seed 0]   # then
+    python -m src.run_detectors --part plain | fit | net | flips [--seed 0]   # then
     python -m src.run_detectors --part merge
+    python -m src.run_detectors --part posthoc                             # added after the results
 """
 import argparse
 import time
@@ -27,12 +28,18 @@ FLIP_FAULTS = ("velocity_low 0.25", "position_drift 0.2", "position_offset 25")
 N_FLIPS, FLIP_STARTS = 100, 10
 
 
+def cut(run):
+    """Drop everything after the speed limit broke: an alarm there is too late anyway."""
+    v = run["violation_step"]
+    return run if v < 0 else {**run, "measured": run["measured"][:v + 1], "applied": run["applied"][:v]}
+
+
 def score(detector, seed, signal_fn):
     """Threshold on the threshold runs, then one row per test run."""
     limit = detectors.thresholds(signal_fn(make_runs.load("threshold", "none")))
     rows = []
     for name, fault in TEST:
-        runs = make_runs.load("test", name)
+        runs = [cut(r) if fault.target == "state" else r for r in make_runs.load("test", name)]
         for r, s in zip(runs, signal_fn(runs)):
             onset = r["onset"] if fault.target == "state" else len(s)   # no sensor fault: any alarm is false
             alarm = detectors.first_alarm(s, limit)
@@ -41,6 +48,22 @@ def score(detector, seed, signal_fn):
                          "violation_step": r["violation_step"], "alarm_step": alarm,
                          "verdict": detectors.verdict(alarm, onset, r["violation_step"])})
     return rows, limit
+
+
+def posthoc():
+    """After the results: physics check with thresholds raised until it is as quiet as the network."""
+    fn, rows = (lambda runs: [detectors.physics(r) for r in runs]), []
+    base = detectors.thresholds(fn(make_runs.load("threshold", "none")))
+    data = {n: make_runs.load("test", n) for n, f in TEST if f.target == "state" or n == "none"}
+    signal = {n: fn(r) for n, r in data.items()}
+    for factor in (1.0, 1.1, 1.25, 1.5, 2.0):
+        for n, runs in data.items():
+            alarm = [detectors.first_alarm(s, factor * base) for s in signal[n]]
+            bad = [(a, r) for a, r in zip(alarm, runs) if n == "none" or r["violation_step"] >= 0]
+            hits = [a >= 0 if n == "none" else detectors.verdict(a, r["onset"], r["violation_step"]) == "in_time"
+                    for a, r in bad]
+            rows.append({"factor": factor, "condition": n, "runs": len(bad), "alarms": sum(hits)})
+    pd.DataFrame(rows).to_csv(RESULTS / "r5_posthoc_physics.csv", index=False)
 
 
 def plain():
@@ -53,16 +76,27 @@ def plain():
     pd.DataFrame(rows).to_csv(WORK / "alarms_plain.csv", index=False)
 
 
-def net(seed):
+def fit(seed):
+    """Train one network and save it."""
     import torch
     from src import forecaster
     torch.set_num_threads(1)
     t = time.time()
     both = zip(*(make_runs.load("train", "none", (s,)) for s in ("switching", "optimisation")))
     model, scale, info = forecaster.train([r for pair in both for r in pair], seed)
-    torch.save({"state": model.state_dict(), "scale": scale}, WORK / f"net_{seed}.pt")
     info["train_seconds"] = round(time.time() - t)
+    torch.save({"state": model.state_dict(), "scale": scale, "info": info}, WORK / f"net_{seed}.pt")
     print(seed, info, flush=True)
+
+
+def net(seed):
+    """Score a saved network. A separate process from training keeps memory low."""
+    import torch
+    from src import forecaster
+    torch.set_num_threads(1)
+    saved = torch.load(WORK / f"net_{seed}.pt", weights_only=False)
+    model, scale, info = forecaster.P1["lstm_forecaster"].Forecaster(9, n_pred=6), saved["scale"], saved["info"]
+    model.load_state_dict(saved["state"])
     rows, limit = score("learned", seed, lambda runs: forecaster.signals(model, scale, runs))
     more, limit_sd = score("spread", seed, lambda runs: forecaster.spread(model, scale, runs))
     pd.DataFrame([{"network": seed, **info, **{f"limit_{i}": v for i, v in enumerate(limit)},
@@ -79,10 +113,7 @@ def flip_runs():
         part = []
         for r in make_runs.load("test", name, ("switching",)):
             if r["start"] < FLIP_STARTS:
-                v = r["violation_step"]
-                if name != "none" and v >= 0:
-                    r = {**r, "measured": r["measured"][:v + 1], "applied": r["applied"][:v]}
-                part.append(r)
+                part.append(r if name == "none" else cut(r))
         out[name] = part
     return out
 
@@ -138,12 +169,12 @@ def merge():
     for out, parts in (("r5_alarms", ["alarms_plain", *(f"alarms_net_{s}" for s in SEEDS)]),
                        ("r5_training", [f"training_{s}" for s in SEEDS]), ("r5_flips", [f"flips_{s}" for s in SEEDS])):
         pd.concat([pd.read_csv(WORK / f"{p}.csv", keep_default_na=False) for p in parts]).to_csv(
-            RESULTS / f"{out}.csv", index=False, float_format="%.6g")
+            RESULTS / (out + (".csv.gz" if out == "r5_alarms" else ".csv")), index=False, float_format="%.6g")
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--part", choices=("plain", "net", "flips", "merge"), required=True)
+    p.add_argument("--part", choices=("plain", "fit", "net", "flips", "merge", "posthoc"), required=True)
     p.add_argument("--seed", type=int, default=0)
     a = p.parse_args()
-    {"plain": plain, "merge": merge}.get(a.part, lambda: {"net": net, "flips": flips}[a.part](a.seed))()
+    {"plain": plain, "merge": merge, "posthoc": posthoc}.get(a.part, lambda: {"fit": fit, "net": net, "flips": flips}[a.part](a.seed))()

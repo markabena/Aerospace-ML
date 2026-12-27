@@ -57,7 +57,8 @@ def load(split, name, shields=NAMES[1:]):
     """List of dicts: measured (T+1, 6), applied (T, 3), seed, start, onset, violation_step, shield."""
     runs = []
     for shield in shields:
-        d = np.load(file_name(split, name, shield))
+        with np.load(file_name(split, name, shield)) as f:
+            d = {k: f[k] for k in f.files}           # read once: indexing the file rereads it
         ends = np.cumsum(d["meta"][:, 4])
         for j, (seed, start, onset, violation, n) in enumerate(d["meta"]):
             a = ends[j] - n

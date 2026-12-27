@@ -66,4 +66,5 @@ Single flips in the stored fp32 weights, position uniform over all stored values
 4. **A bit flip can silence the detector unseen** if any flip silences it. The rate is reported per flip and per bit group.
 
 ## Changes
-None.
+- **2026-12-27, before scoring finished.** State-fault runs are cut at the violation, since a later alarm is late anyway, to save time. No rule changed.
+- **2026-12-27, after the results.** Added a post hoc check of the physics thresholds raised by 10 to 100%, to see whether its lead came from alarming more often.
