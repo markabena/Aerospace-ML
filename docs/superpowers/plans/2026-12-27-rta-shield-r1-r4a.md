@@ -67,4 +67,4 @@ While checking the install I called each shield on one or two hand-picked states
 Neural primary (R3), real weight bit flips in it, a learned monitor (R5), what the craft should do after an alarm, the implicit shields.
 
 ## Changes
-None.
+- **2026-12-27, after seeing the results.** Three runs with a finite corrupted command and the optimisation shield went over the 0.02 m/s allowance (largest 0.023). Added a post hoc run of the six finite primary faults with no sensor noise, to see whether the noise caused it. Rules and outcomes are unchanged.
