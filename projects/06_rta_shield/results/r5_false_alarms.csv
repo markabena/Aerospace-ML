@@ -1,0 +1,46 @@
+condition,detector,rate,sd,runs
+1e38,envelope,0.5111,,180
+1e38,jump,0.2556,,180
+1e38,learned,0.4185,0.008486,180
+1e38,physics,0.2444,,180
+1e38,spread,0.3407,0.008486,180
+along_velocity,envelope,1,,180
+along_velocity,jump,1,,180
+along_velocity,learned,1,0,180
+along_velocity,physics,0.2444,,180
+along_velocity,spread,1,0,180
+dead,envelope,1,,180
+dead,jump,0.4667,,180
+dead,learned,0.7241,0.02245,180
+dead,physics,0.2444,,180
+dead,spread,0.6037,0.04315,180
+noise x2,envelope,0.02222,,180
+noise x2,jump,0.8389,,180
+noise x2,learned,1,0,180
+noise x2,physics,1,,180
+noise x2,spread,0.009259,0.01156,180
+none,envelope,0.01111,,180
+none,jump,0.03889,,180
+none,learned,0.005556,0.009623,180
+none,physics,0.05556,,180
+none,spread,0.007407,0.008486,180
+random,envelope,0.5,,180
+random,jump,1,,180
+random,learned,1,0,180
+random,physics,0.2444,,180
+random,spread,1,0,180
+reversed,envelope,1,,180
+reversed,jump,1,,180
+reversed,learned,1,0,180
+reversed,physics,0.2444,,180
+reversed,spread,1,0,180
+stuck,envelope,1,,180
+stuck,jump,1,,180
+stuck,learned,1,0,180
+stuck,physics,0.2444,,180
+stuck,spread,1,0,180
+thrust 0.9,envelope,0.01111,,180
+thrust 0.9,jump,0.03333,,180
+thrust 0.9,learned,0.005556,0.009623,180
+thrust 0.9,physics,1,,180
+thrust 0.9,spread,0.01852,0.01156,180
