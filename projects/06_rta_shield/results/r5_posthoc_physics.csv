@@ -1,0 +1,116 @@
+factor,condition,runs,alarms
+1.0,none,180,10
+1.0,position_offset 5,91,91
+1.0,position_offset 10,180,180
+1.0,position_offset 25,180,180
+1.0,position_offset 50,180,180
+1.0,position_offset 100,180,180
+1.0,position_offset_from_start 5,92,12
+1.0,position_offset_from_start 10,180,2
+1.0,position_offset_from_start 25,180,0
+1.0,position_offset_from_start 50,180,0
+1.0,position_offset_from_start 100,180,2
+1.0,position_drift 0.05,154,154
+1.0,position_drift 0.2,180,170
+1.0,velocity_low 0.1,180,180
+1.0,velocity_low 0.25,180,180
+1.0,velocity_low 0.5,180,180
+1.0,velocity_low 0.9,180,180
+1.0,velocity_offset 0.01,0,0
+1.0,velocity_offset 0.05,57,57
+1.0,velocity_offset 0.1,76,76
+1.0,velocity_offset 0.2,97,97
+1.0,frozen,127,117
+1.0,zeros,172,172
+1.1,none,180,0
+1.1,position_offset 5,91,91
+1.1,position_offset 10,180,180
+1.1,position_offset 25,180,180
+1.1,position_offset 50,180,180
+1.1,position_offset 100,180,180
+1.1,position_offset_from_start 5,92,8
+1.1,position_offset_from_start 10,180,0
+1.1,position_offset_from_start 25,180,0
+1.1,position_offset_from_start 50,180,0
+1.1,position_offset_from_start 100,180,0
+1.1,position_drift 0.05,154,154
+1.1,position_drift 0.2,180,169
+1.1,velocity_low 0.1,180,180
+1.1,velocity_low 0.25,180,180
+1.1,velocity_low 0.5,180,180
+1.1,velocity_low 0.9,180,180
+1.1,velocity_offset 0.01,0,0
+1.1,velocity_offset 0.05,57,57
+1.1,velocity_offset 0.1,76,76
+1.1,velocity_offset 0.2,97,97
+1.1,frozen,127,117
+1.1,zeros,172,172
+1.25,none,180,0
+1.25,position_offset 5,91,91
+1.25,position_offset 10,180,180
+1.25,position_offset 25,180,180
+1.25,position_offset 50,180,180
+1.25,position_offset 100,180,180
+1.25,position_offset_from_start 5,92,0
+1.25,position_offset_from_start 10,180,0
+1.25,position_offset_from_start 25,180,0
+1.25,position_offset_from_start 50,180,0
+1.25,position_offset_from_start 100,180,0
+1.25,position_drift 0.05,154,154
+1.25,position_drift 0.2,180,169
+1.25,velocity_low 0.1,180,180
+1.25,velocity_low 0.25,180,180
+1.25,velocity_low 0.5,180,180
+1.25,velocity_low 0.9,180,180
+1.25,velocity_offset 0.01,0,0
+1.25,velocity_offset 0.05,57,57
+1.25,velocity_offset 0.1,76,76
+1.25,velocity_offset 0.2,97,97
+1.25,frozen,127,117
+1.25,zeros,172,172
+1.5,none,180,0
+1.5,position_offset 5,91,91
+1.5,position_offset 10,180,180
+1.5,position_offset 25,180,180
+1.5,position_offset 50,180,180
+1.5,position_offset 100,180,180
+1.5,position_offset_from_start 5,92,0
+1.5,position_offset_from_start 10,180,0
+1.5,position_offset_from_start 25,180,0
+1.5,position_offset_from_start 50,180,0
+1.5,position_offset_from_start 100,180,0
+1.5,position_drift 0.05,154,154
+1.5,position_drift 0.2,180,169
+1.5,velocity_low 0.1,180,179
+1.5,velocity_low 0.25,180,180
+1.5,velocity_low 0.5,180,180
+1.5,velocity_low 0.9,180,180
+1.5,velocity_offset 0.01,0,0
+1.5,velocity_offset 0.05,57,57
+1.5,velocity_offset 0.1,76,76
+1.5,velocity_offset 0.2,97,97
+1.5,frozen,127,115
+1.5,zeros,172,172
+2.0,none,180,0
+2.0,position_offset 5,91,91
+2.0,position_offset 10,180,180
+2.0,position_offset 25,180,180
+2.0,position_offset 50,180,180
+2.0,position_offset 100,180,180
+2.0,position_offset_from_start 5,92,0
+2.0,position_offset_from_start 10,180,0
+2.0,position_offset_from_start 25,180,0
+2.0,position_offset_from_start 50,180,0
+2.0,position_offset_from_start 100,180,0
+2.0,position_drift 0.05,154,154
+2.0,position_drift 0.2,180,169
+2.0,velocity_low 0.1,180,177
+2.0,velocity_low 0.25,180,180
+2.0,velocity_low 0.5,180,180
+2.0,velocity_low 0.9,180,180
+2.0,velocity_offset 0.01,0,0
+2.0,velocity_offset 0.05,57,57
+2.0,velocity_offset 0.1,76,76
+2.0,velocity_offset 0.2,97,97
+2.0,frozen,127,108
+2.0,zeros,172,172

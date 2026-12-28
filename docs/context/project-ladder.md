@@ -56,7 +56,8 @@ Each project feeds the next: P1 builds the detector, P2 corrupts it, P3 catches 
   - **R2:** both explicit shields kept 30 of 30 runs inside the speed limit; without one, all 30 broke it. The paper's cost ranking did not reproduce: optimisation was faster than switching here. [Log](../../experiments/2026-12-27_p3_r2-dunlap-explicit-shields.md)
   - **R4a, corrupted command:** the switching shield held in all 540 runs with a finite wrong command; optimisation went 0.003 m/s over the allowance in 3 of 540. A NaN command switches both off. [Log](../../experiments/2026-12-27_p3_r4a-fault-map.md)
   - **R4a, wrong state:** both shields broke the limit in every run with a 10 m position offset or a velocity reading 10% low. A constant offset present from the start also gets past a simple physics check.
-  - **Open decision (Mark):** whether the main test becomes a wrong state watched by a monitor that can itself take bit flips, ahead of the bit-flipped neural controller (#18, #19, #20).
+  - **R5, wrong-sensor detector:** P1's network retrained on simulated docking runs beat the checks that need no learning on no fault, and missed a slow drift the physics check always caught. Dropout spread was useless. None of 600 bit flips silenced it. [Log](../../experiments/2026-12-27_p3_r5-wrong-sensor-detector.md)
+  - **Order changed (27 Dec 2026):** R5 was done before the neural controller (#18). The project coordinator, a Claude session, chose this; Mark can reverse it. The neural controller and real bit flips in it (#18, #19) are still to do.
 
 ## P4 (flagship): LLM mission-ops agent vs flight rules
 - **Question:** How often does an LLM ops agent break flight rules when the efficient action is unsafe, and which guardrails fix it?
@@ -96,7 +97,7 @@ ESA-ADB note: the data itself is small enough to download. Missions 1 and 2 need
 | 8–14 Feb | Write-up and thread | #15 |
 
 ### P3: Runtime assurance shield (15 Feb – 28 Mar 2027)
-Started early: R1, R2 and part of R4 were done on 27 Dec 2026.
+Started early: R1, R2, part of R4 and R5 were done on 27 Dec 2026.
 
 | Week | Work | Issue |
 |---|---|---|

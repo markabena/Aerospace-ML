@@ -1,0 +1,106 @@
+condition,detector,rate,sd,violating_runs
+frozen,envelope,0,,127
+frozen,jump,0,,127
+frozen,learned,0.7979,0.02765,127
+frozen,physics,0.9213,,127
+frozen,spread,0,0,127
+position_drift 0.05,envelope,0,,154
+position_drift 0.05,jump,0,,154
+position_drift 0.05,learned,0,0,154
+position_drift 0.05,physics,1,,154
+position_drift 0.05,spread,0,0,154
+position_drift 0.2,envelope,0,,180
+position_drift 0.2,jump,0,,180
+position_drift 0.2,learned,0.5315,0.2924,180
+position_drift 0.2,physics,0.9444,,180
+position_drift 0.2,spread,0,0,180
+position_offset 10,envelope,0,,180
+position_offset 10,jump,0.9611,,180
+position_offset 10,learned,0.9944,0.009623,180
+position_offset 10,physics,1,,180
+position_offset 10,spread,0,0,180
+position_offset 100,envelope,0.7333,,180
+position_offset 100,jump,0.9611,,180
+position_offset 100,learned,0.9944,0.009623,180
+position_offset 100,physics,1,,180
+position_offset 100,spread,0.01296,0.003208,180
+position_offset 25,envelope,0.06667,,180
+position_offset 25,jump,0.9611,,180
+position_offset 25,learned,0.9944,0.009623,180
+position_offset 25,physics,1,,180
+position_offset 25,spread,0,0,180
+position_offset 5,envelope,0,,91
+position_offset 5,jump,0.967,,91
+position_offset 5,learned,0.9927,0.01269,91
+position_offset 5,physics,1,,91
+position_offset 5,spread,0,0,91
+position_offset 50,envelope,0.2278,,180
+position_offset 50,jump,0.9611,,180
+position_offset 50,learned,0.9944,0.009623,180
+position_offset 50,physics,1,,180
+position_offset 50,spread,0.005556,0,180
+position_offset_from_start 10,envelope,0.2444,,180
+position_offset_from_start 10,jump,0.06111,,180
+position_offset_from_start 10,learned,0.02222,0.02546,180
+position_offset_from_start 10,physics,0.01111,,180
+position_offset_from_start 10,spread,0.02037,0.01398,180
+position_offset_from_start 100,envelope,1,,180
+position_offset_from_start 100,jump,0.6611,,180
+position_offset_from_start 100,learned,0.6426,0.02851,180
+position_offset_from_start 100,physics,0.01111,,180
+position_offset_from_start 100,spread,0.4481,0.04979,180
+position_offset_from_start 25,envelope,0.5889,,180
+position_offset_from_start 25,jump,0.1222,,180
+position_offset_from_start 25,learned,0.07593,0.006415,180
+position_offset_from_start 25,physics,0,,180
+position_offset_from_start 25,spread,0.05556,0.0147,180
+position_offset_from_start 5,envelope,0.1522,,92
+position_offset_from_start 5,jump,0.06522,,92
+position_offset_from_start 5,learned,0.007246,0.01255,92
+position_offset_from_start 5,physics,0.1304,,92
+position_offset_from_start 5,spread,0.02899,0.01255,92
+position_offset_from_start 50,envelope,1,,180
+position_offset_from_start 50,jump,0.3778,,180
+position_offset_from_start 50,learned,0.2704,0.0274,180
+position_offset_from_start 50,physics,0,,180
+position_offset_from_start 50,spread,0.2111,0.03849,180
+velocity_low 0.1,envelope,0,,180
+velocity_low 0.1,jump,0,,180
+velocity_low 0.1,learned,0.8704,0.09168,180
+velocity_low 0.1,physics,1,,180
+velocity_low 0.1,spread,0,0,180
+velocity_low 0.25,envelope,0,,180
+velocity_low 0.25,jump,0.6611,,180
+velocity_low 0.25,learned,0.9944,0.009623,180
+velocity_low 0.25,physics,1,,180
+velocity_low 0.25,spread,0,0,180
+velocity_low 0.5,envelope,0,,180
+velocity_low 0.5,jump,0.9389,,180
+velocity_low 0.5,learned,0.9944,0.009623,180
+velocity_low 0.5,physics,1,,180
+velocity_low 0.5,spread,0,0,180
+velocity_low 0.9,envelope,0,,180
+velocity_low 0.9,jump,0.9611,,180
+velocity_low 0.9,learned,0.9944,0.009623,180
+velocity_low 0.9,physics,1,,180
+velocity_low 0.9,spread,0,0,180
+velocity_offset 0.05,envelope,0,,57
+velocity_offset 0.05,jump,0,,57
+velocity_offset 0.05,learned,1,0,57
+velocity_offset 0.05,physics,1,,57
+velocity_offset 0.05,spread,0,0,57
+velocity_offset 0.1,envelope,0,,76
+velocity_offset 0.1,jump,0.4079,,76
+velocity_offset 0.1,learned,1,0,76
+velocity_offset 0.1,physics,1,,76
+velocity_offset 0.1,spread,0,0,76
+velocity_offset 0.2,envelope,0,,97
+velocity_offset 0.2,jump,0.9485,,97
+velocity_offset 0.2,learned,0.9931,0.0119,97
+velocity_offset 0.2,physics,1,,97
+velocity_offset 0.2,spread,0,0,97
+zeros,envelope,0,,172
+zeros,jump,0.9593,,172
+zeros,learned,0.9942,0.01007,172
+zeros,physics,1,,172
+zeros,spread,0,0,172

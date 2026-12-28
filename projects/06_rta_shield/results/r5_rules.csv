@@ -1,0 +1,22 @@
+condition,violating_runs,best_without_learning,learned_margin,learned_adds,spread_margin,spread_adds,all_below_half
+frozen,127,0.9213,-0.1234,False,-0.9213,False,False
+position_drift 0.05,154,1,-1,False,-1,False,False
+position_drift 0.2,180,0.9444,-0.413,False,-0.9444,False,False
+position_offset 10,180,1,-0.005556,False,-1,False,False
+position_offset 100,180,1,-0.005556,False,-0.987,False,False
+position_offset 25,180,1,-0.005556,False,-1,False,False
+position_offset 5,91,1,-0.007326,False,-1,False,False
+position_offset 50,180,1,-0.005556,False,-0.9944,False,False
+position_offset_from_start 10,180,0.2444,-0.2222,False,-0.2241,False,True
+position_offset_from_start 100,180,1,-0.3574,False,-0.5519,False,False
+position_offset_from_start 25,180,0.5889,-0.513,False,-0.5333,False,False
+position_offset_from_start 5,92,0.1522,-0.1449,False,-0.1232,False,True
+position_offset_from_start 50,180,1,-0.7296,False,-0.7889,False,False
+velocity_low 0.1,180,1,-0.1296,False,-1,False,False
+velocity_low 0.25,180,1,-0.005556,False,-1,False,False
+velocity_low 0.5,180,1,-0.005556,False,-1,False,False
+velocity_low 0.9,180,1,-0.005556,False,-1,False,False
+velocity_offset 0.05,57,1,0,False,-1,False,False
+velocity_offset 0.1,76,1,0,False,-1,False,False
+velocity_offset 0.2,97,1,-0.006873,False,-1,False,False
+zeros,172,1,-0.005814,False,-1,False,False

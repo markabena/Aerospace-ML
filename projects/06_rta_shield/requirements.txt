@@ -6,5 +6,7 @@ pytest==9.2.0
 run-time-assurance==1.18.5
 matplotlib>=3.8,<4
 pandas>=2,<3
+# Only for the learned detector (R5). Not installed in CI, which skips those tests:
+# torch==2.12.1
 # Only to repeat the R1 install check (pulls in torch, tensorflow and ray, about 150 packages):
 # safe-autonomy-sims==4.2.3
