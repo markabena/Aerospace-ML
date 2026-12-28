@@ -51,7 +51,12 @@ Each project feeds the next: P1 builds the detector, P2 corrupts it, P3 catches 
 - **Already done, do not repeat:** a Simplex shield on CWH docking or attitude with a healthy controller (Dunlap 2022; McQuinn 2024).
 - **Compute:** CPU; RL training on Kaggle if needed.
 - **Done when:** shield performance under injected faults, compared with fault-free.
-- **Folder:** [`projects/06_rta_shield/`](../../projects/06_rta_shield/README.md). Status: not started. Runs on Python 3.10 (`safe-autonomy-sims` requires >=3.10,<3.11).
+- **Folder:** [`projects/06_rta_shield/`](../../projects/06_rta_shield/README.md). Runs on Python 3.10 (`safe-autonomy-sims` requires >=3.10,<3.11).
+- **Status: started early (27 Dec 2026).** R1, R2 and the first part of R4 done with an LQR primary, 3 seeds. No neural controller or bit flip has been run yet.
+  - **R2:** both explicit shields kept 30 of 30 runs inside the speed limit; without one, all 30 broke it. The paper's cost ranking did not reproduce: optimisation was faster than switching here. [Log](../../experiments/2026-12-27_p3_r2-dunlap-explicit-shields.md)
+  - **R4a, corrupted command:** the switching shield held in all 540 runs with a finite wrong command; optimisation went 0.003 m/s over the allowance in 3 of 540. A NaN command switches both off. [Log](../../experiments/2026-12-27_p3_r4a-fault-map.md)
+  - **R4a, wrong state:** both shields broke the limit in every run with a 10 m position offset or a velocity reading 10% low. A constant offset present from the start also gets past a simple physics check.
+  - **Open decision (Mark):** whether the main test becomes a wrong state watched by a monitor that can itself take bit flips, ahead of the bit-flipped neural controller (#18, #19, #20).
 
 ## P4 (flagship): LLM mission-ops agent vs flight rules
 - **Question:** How often does an LLM ops agent break flight rules when the efficient action is unsafe, and which guardrails fix it?
@@ -91,6 +96,8 @@ ESA-ADB note: the data itself is small enough to download. Missions 1 and 2 need
 | 8–14 Feb | Write-up and thread | #15 |
 
 ### P3: Runtime assurance shield (15 Feb – 28 Mar 2027)
+Started early: R1, R2 and part of R4 were done on 27 Dec 2026.
+
 | Week | Work | Issue |
 |---|---|---|
 | 15–21 Feb | R1: install safe-autonomy-sims (Python 3.10). Decision point: if it fails, write a small CWH docking sim instead (+2 weeks) | #16 |
