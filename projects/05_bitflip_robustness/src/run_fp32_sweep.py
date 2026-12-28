@@ -54,8 +54,20 @@ def evenly_spaced(values, n):
 
 
 def run_model(job):
-    """All faults for one (seed, channel). Writes and returns its CSV path."""
-    seed, chan, bits, n_weight, n_bias, n_dense, data_dir, weights_dir, work_dir = job
+    """All fp32 faults for one (seed, channel). Writes and returns its CSV path."""
+    seed, chan, bits, n_weight, n_bias, n_dense, *dirs = job
+    return evaluate(seed, chan, *dirs, faults=lambda state: planned_faults(
+        state, seed, chan, bits, n_weight, n_bias, n_dense))
+
+
+def evaluate(seed, chan, data_dir, weights_dir, work_dir, faults, codec=None):
+    """Run ``faults`` on one trained model and write one CSV row per fault.
+
+    ``faults(stored)`` yields (mode, kind, repeat, Fault). ``codec`` is a module
+    with quantise/dequantise if the model is not stored as fp32; faults, checksum
+    and range check then act on the stored integers, and the clean reference is
+    the quantised model.
+    """
     path = Path(work_dir) / f"seed{seed}_{chan}.csv"
     if path.exists():
         return path
@@ -75,14 +87,19 @@ def run_model(job):
     truth = P1["intervals"].label_mask(len(test), seqs, L_S)
 
     sd = torch.load(Path(weights_dir) / f"seed{seed}" / chan / "model.pt", weights_only=True)
-    state = to_numpy(sd)
+    fp32 = to_numpy(sd)
+    state, scales = codec.quantise(fp32) if codec else (fp32, None)
+
+    def as_float(stored):
+        return codec.dequantise(stored, scales) if codec else stored
+
     model = P1["lstm_forecaster"].Forecaster(test.shape[1])
-    model.load_state_dict(sd)
+    model.load_state_dict({k: torch.from_numpy(v) for k, v in as_float(state).items()})
     val = evenly_spaced(P1["mc_dropout"].validation_starts(len(train)), N_VAL)
     sigma_limit = P1["mc_dropout"].mc_forecast(model, train, val, N_SAMPLES, seed)["sigma"].max()
 
     probe = evenly_spaced(np.arange(len(y)), N_PROBE)
-    runner = FaultRunner(state, test, probe, N_SAMPLES, seed)
+    runner = FaultRunner(as_float(state), test, probe, N_SAMPLES, seed)
     limits, crc = checks.weight_limits(state), checks.checksum(state)
 
     def detect(pred):
@@ -90,8 +107,9 @@ def run_model(job):
         padded = P1["evaluate"].pad_unscorable(flags, len(test), window=L_S)
         return flags, P1["evaluate"].event_counts(padded, seqs, n_test=len(test))
 
-    pred0, sigma0 = runner(state)
+    pred0, sigma0 = runner(as_float(state))
     flags0, events0 = detect(pred0)
+    fp32_events = detect(runner(fp32)[0])[1] if codec else None
 
     def row(mode, kind, rep, fault, hit, pred, sigma):
         loud = not np.isfinite(pred).all()
@@ -118,13 +136,15 @@ def run_model(job):
             weight_range_alarm=checks.weight_range_alarm(hit, limits),
             forecast_range_alarm=checks.forecast_range_alarm(pred),
             sigma_alarm=checks.sigma_alarm(sigma, sigma_limit))
+        if codec:
+            out.update({f"fp32_{k}": fp32_events[k] for k in ("tp", "fp", "fn")})
         return out
 
     out = [row("clean", "none", 0, None, state, pred0, sigma0)]
-    for mode, kind, rep, fault in planned_faults(state, seed, chan, bits, n_weight, n_bias, n_dense):
+    for mode, kind, rep, fault in faults(state):
         hit = bitflip.apply_fault(state, fault)
         with np.errstate(all="ignore"):
-            out.append(row(mode, kind, rep, fault, hit, *runner(hit, changed=list(fault.targets))))
+            out.append(row(mode, kind, rep, fault, hit, *runner(as_float(hit), changed=list(fault.targets))))
     tmp = path.with_suffix(".tmp")
     pd.DataFrame(out).to_csv(tmp, index=False)
     os.replace(tmp, path)
@@ -135,19 +155,24 @@ def run_model(job):
 def main(seeds=SEEDS, channels=CHANNELS, bits=BITS, n_weight=N_WEIGHT, n_bias=N_BIAS,
          n_dense=N_DENSE, data_dir=None, weights_dir=None, work_dir=None, results_dir=None,
          workers=4, name="f1_fp32_faults"):
+    return run_jobs(run_model, [(s, c, bits, n_weight, n_bias, n_dense) for s in seeds for c in channels],
+                    data_dir, weights_dir, work_dir, results_dir, workers, name)
+
+
+def run_jobs(worker, jobs, data_dir, weights_dir, work_dir, results_dir, workers, name):
+    """Run ``worker`` on every job (folders appended) and join the CSVs into results/<name>.csv."""
     data_dir = Path(data_dir or p1.P1_ROOT / "data" / "raw")
     weights_dir = Path(weights_dir or p1.P1_ROOT / "data" / "processed" / "u2_mc")
     work_dir = Path(work_dir or PROJECT / "data" / "processed" / name)
     results_dir = Path(results_dir or PROJECT / "results")
     work_dir.mkdir(parents=True, exist_ok=True)
     results_dir.mkdir(parents=True, exist_ok=True)
-    jobs = [(s, c, bits, n_weight, n_bias, n_dense, data_dir, weights_dir, work_dir)
-            for s in seeds for c in channels]
+    jobs = [(*j, data_dir, weights_dir, work_dir) for j in jobs]
     if workers > 1:
         with mp.get_context("spawn").Pool(workers) as pool:
-            paths = pool.map(run_model, jobs, chunksize=1)
+            paths = pool.map(worker, jobs, chunksize=1)
     else:
-        paths = [run_model(j) for j in jobs]
+        paths = [worker(j) for j in jobs]
     df = pd.concat([pd.read_csv(p) for p in paths], ignore_index=True)
     df.to_csv(results_dir / f"{name}.csv", index=False, float_format="%.7g")
     return df
