@@ -1,0 +1,9 @@
+format,outcome,stored_bits_mean,critical_bits_mean,per_bit_mean,critical_bits_sd,per_bit_sd,channels
+fp32,detection_changed,2.89219e+06,5431.82,0.00193565,1445.12,0.000518153,all
+fp32,worse,2.89219e+06,4547.63,0.00161765,2892.33,0.00103119,all
+int8,detection_changed,754007,1485.45,0.00202268,498.696,0.000675056,all
+int8,worse,754007,957.727,0.00129586,848.372,0.00115508,all
+fp32,detection_changed,2.90336e+06,2474.11,0.00087012,1564.02,0.000579934,without G-3
+fp32,worse,2.90336e+06,1523,0.000528053,84.8548,2.52344e-05,without G-3
+int8,detection_changed,756800,473,0.000625951,162.321,0.000210134,without G-3
+int8,worse,756800,430,0.000566729,197.051,0.000257528,without G-3
