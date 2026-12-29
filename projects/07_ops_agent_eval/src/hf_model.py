@@ -85,6 +85,7 @@ class HFModel:
         sizes = [len(self._encode([c])["input_ids"][0]) for c in conversations]
         order = sorted(range(len(conversations)), key=lambda i: -sizes[i])
         replies = [None] * len(conversations)
+        print(f"  {len(conversations)} conversations, longest {max(sizes)} tokens", flush=True)
         while order:
             fits = max(1, self.max_batch_tokens // (sizes[order[0]] + MAX_NEW_TOKENS))
             batch, order = order[:fits], order[fits:]
