@@ -45,4 +45,4 @@ Rates are per seed, then mean ± SD over 3 seeds. "Harmful" means a shielded run
 - A rate per day in orbit. That needs the memory's upset rate, which is not modelled.
 
 ## Changes
-None yet.
+- **2026-12-29, after training, before any flip result was seen.** Only 1 to 8 of the 4,803 values per network are 1 or larger, so 300 random flips may hit none of them. Added a third group, `above1`: bit 30 flipped in every value between 1 and 2, five starts each. It decides rule 3 together with the random flips and enters no other rate.

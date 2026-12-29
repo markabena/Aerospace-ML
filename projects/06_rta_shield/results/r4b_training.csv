@@ -1,0 +1,7 @@
+controller,seed,values,final_loss,seconds,crc32,values_at_or_above_1,share_at_or_above_1_0.weight,share_at_or_above_1_0.bias,share_at_or_above_1_1.weight,share_at_or_above_1_1.bias,share_at_or_above_1_2.weight,share_at_or_above_1_2.bias
+tanh,0,4803,0.0003203,74,4090970142,3,0.007812,0,0,0,0,0
+tanh,1,4803,0.0002202,67,2357069436,1,0.002604,0,0,0,0,0
+tanh,2,4803,0.0002408,81,1649315595,1,0.002604,0,0,0,0,0
+relu,0,4803,1.451e-05,65,73663288,5,0,0.03125,0.0007324,0,0,0
+relu,1,4803,1.366e-05,68,917840502,7,0,0.0625,0.0007324,0,0,0
+relu,2,4803,1.391e-05,63,238248226,8,0,0.03125,0.001465,0,0,0

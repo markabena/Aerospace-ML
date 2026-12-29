@@ -55,6 +55,13 @@ def test_draws_cover_every_tensor_and_bit():
     assert {rn.draw_flip(clean, "bit30", rng)[2] for _ in range(20)} == {30}
 
 
+def test_values_above_one():
+    clean = network()
+    clean["1.bias"][5], clean["0.weight"][2, 1] = -1.0, 1.99
+    clean["2.bias"][0] = 2.5
+    assert rn.values_above_one(clean) == [("0.weight", 13), ("1.bias", 5)]
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

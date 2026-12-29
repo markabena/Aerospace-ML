@@ -2,11 +2,11 @@
 P3 R3 and R4b: neural docking controller, healthy and with one bit flipped, behind the shields.
 Rules: docs/superpowers/plans/2026-12-29-rta-shield-r3-r4b-neural-bitflips.md.
 
-Outputs in results/: r4b_training.csv, r4b_healthy.csv and r4b_flips.csv.gz (one row per run).
+Outputs in results/: r4b_training.csv, r4b_healthy.csv, r4b_flips.csv.gz and r4b_above1.csv (one row per run).
 Networks go to data/processed/r4b/ (never committed; training repeats with the same seed).
 
 Run from projects/06_rta_shield, in this order (only train needs torch):
-    python -m src.run_neural --part train | healthy | flips [--workers 4]
+    python -m src.run_neural --part train | healthy | flips | above1 [--workers 4]
 """
 import argparse
 import multiprocessing as mp
@@ -26,6 +26,7 @@ RESULTS, WORK = ROOT / "results", ROOT / "data" / "processed" / "r4b"
 SEEDS, THRESHOLD_SEEDS = (0, 1, 2), (100, 101, 102)
 CONTROLLERS = ("tanh", "relu", "lqr")
 GROUPS, N_FLIPS, CHUNK = ("any", "bit30"), 300, 25
+REPEATS = 5                 # starts per value of 1 or more, group "above1"
 
 
 def load(controller, seed):
@@ -108,15 +109,26 @@ def healthy_job(args):
              **fly(shield, Primary(controller, state), seed, i)} for i in range(STARTS)]
 
 
+def values_above_one(state):
+    """Every stored value that a flip of bit 30 turns into infinity or NaN: 1 <= |v| < 2."""
+    return [(k, int(i)) for k, v in state.items()
+            for i in np.flatnonzero((np.abs(v.reshape(-1)) >= 1) & (np.abs(v.reshape(-1)) < 2))]
+
+
 def flip_job(args):
+    """CHUNK random flips from ``first`` on, or for group "above1" one flip of each value of 1 or more."""
     controller, net, group, first = args
     p2 = siblings.load("05_bitflip_robustness", "bitflip", "checks")
     bitflip, checks = p2["bitflip"], p2["checks"]
     clean, shields = load(controller, net), {n: Shield(n) for n in NAMES}
     crc, limits, rows = checks.checksum(clean), checks.weight_limits(clean), []
-    for rep in range(first, first + CHUNK):
-        rng = np.random.default_rng([net, rep, GROUPS.index(group), CONTROLLERS.index(controller), 4])
-        tensor, index, bit = draw_flip(clean, group, rng)
+    listed = values_above_one(clean) if group == "above1" else None
+    for rep in range(first, first + CHUNK) if listed is None else range(REPEATS * len(listed)):
+        if listed is None:
+            rng = np.random.default_rng([net, rep, GROUPS.index(group), CONTROLLERS.index(controller), 4])
+            tensor, index, bit = draw_flip(clean, group, rng)
+        else:
+            (tensor, index), bit = listed[rep % len(listed)], 30
         faulty = bitflip.apply_fault(clean, bitflip.Fault(bit, {tensor: np.array([index])}))
         start, onset = rep % STARTS, onset_of(net, rep % STARTS)
         base = {"controller": controller, "network": net, "group": group, "rep": rep, "tensor": tensor, "index": index,
@@ -134,7 +146,7 @@ def flip_job(args):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--part", choices=("train", "healthy", "flips"), required=True)
+    p.add_argument("--part", choices=("train", "healthy", "flips", "above1"), required=True)
     p.add_argument("--workers", type=int, default=4)
     a = p.parse_args()
     WORK.mkdir(parents=True, exist_ok=True)
@@ -150,6 +162,8 @@ def main():
             if a.part == "flips":
                 job, out = flip_job, "r4b_flips.csv.gz"
                 jobs = [(c, n, g, k) for c in CONTROLLERS for n in SEEDS for g in GROUPS for k in range(0, N_FLIPS, CHUNK)]
+            elif a.part == "above1":
+                job, out, jobs = flip_job, "r4b_above1.csv", [(c, n, "above1", 0) for c, n in networks]
             rows = []
             for done, part in enumerate(pool.imap(job, jobs, chunksize=1), 1):
                 rows += part
