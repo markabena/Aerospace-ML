@@ -25,8 +25,11 @@ Each project feeds the next: P1 builds the detector, P2 corrupts it, P3 catches 
 - **New work, phases U1-U5:**
   - U1: confirm ESA-ADB access, licence and size; download script; check it fits free compute.
   - U2: MC-dropout predictive intervals on the existing LSTM; empirical coverage vs nominal (50/80/90/95%) per channel on SMAP/MSL, 3 seeds.
+    - **Done 2026-12-21:** not calibrated. Dropout-only 90% intervals cover 0.747 ± 0.007 of normal points; dropout + noise covers 0.878 ± 0.007 pooled, but only 24 of 82 label rows are within 5 points of 90%, the same as a constant-width baseline. [Log](../../experiments/2026-12-21_p1_u2-mc-dropout.md)
   - U3: split-conformal intervals on the same forecaster; coverage plus event F1 vs the 0.770 baseline.
+    - **Done 2026-12-23:** not calibrated. 90% intervals cover 0.716 ± 0.016 of normal points, or 0.769 ± 0.005 when scaled by dropout spread (40 of 82 label rows within 5 points). Best event F1 0.517 ± 0.030, against 0.777 ± 0.008 for the published threshold on the same forecasts. [Log](../../experiments/2026-12-23_p1_u3-split-conformal.md)
   - U4: does confidence drop on missed and false-alarm events? (uncertainty vs error, per event)
+    - **Done 2026-12-23:** not on missed events (mean rank of dropout spread 0.487 ± 0.015, where 0.5 is ordinary; trivial volatility 0.764 ± 0.020). False alarms are less certain than true ones (AUROC 0.736 ± 0.030), but reversed volatility does about as well (0.707 ± 0.026, post hoc). [Log](../../experiments/2026-12-23_p1_u4-confidence-on-errors.md)
   - U5: repeat U2-U4 on ESA-ADB; write-up and thread.
 
 ## P2: Radiation bit-flip robustness
@@ -37,7 +40,8 @@ Each project feeds the next: P1 builds the detector, P2 corrupts it, P3 catches 
 - **Already done, do not repeat:** accuracy vs bit position as the contribution (Li 2017; Greco 2025).
 - **Compute:** CPU is enough for most sweeps.
 - **Done when:** fault-to-uncertainty relationship measured; mitigation catch rate with false-alarm cost.
-- **Folder:** [`projects/05_bitflip_robustness/`](../../projects/05_bitflip_robustness/README.md). Status: not started.
+- **Folder:** [`projects/05_bitflip_robustness/`](../../projects/05_bitflip_robustness/README.md).
+- **Status: started early (23 Dec 2026).** F1 to F5 done for fp32 and int8 on 11 of 81 channels, 3 seeds. Single flips that change detection leave dropout uncertainty flat (0 of 77 rose at bit 30); a checksum or a weight range check catches them. [Log](../../experiments/2026-12-23_p2_f1-f4-fp32-bitflips.md). In int8, 0 of 1,584 weight flips and 76 of 2,112 bias flips changed detection, uncertainty again flat. [int8 log](../../experiments/2026-12-23_p2_f5-int8-bitflips.md). Finished: [write-up](../writeups/p2-bitflip-robustness.md).
 
 ## P3: Runtime assurance shield
 - **Question:** Does a Simplex shield still keep docking safe when the primary controller is corrupted (P2) or the state is anomalous (P1)?
@@ -47,7 +51,15 @@ Each project feeds the next: P1 builds the detector, P2 corrupts it, P3 catches 
 - **Already done, do not repeat:** a Simplex shield on CWH docking or attitude with a healthy controller (Dunlap 2022; McQuinn 2024).
 - **Compute:** CPU; RL training on Kaggle if needed.
 - **Done when:** shield performance under injected faults, compared with fault-free.
-- **Folder:** [`projects/06_rta_shield/`](../../projects/06_rta_shield/README.md). Status: not started. Runs on Python 3.10 (`safe-autonomy-sims` requires >=3.10,<3.11).
+- **Folder:** [`projects/06_rta_shield/`](../../projects/06_rta_shield/README.md). Runs on Python 3.10 (`safe-autonomy-sims` requires >=3.10,<3.11).
+- **Status: started early (27 Dec 2026).** R1 to R5 done, 3 seeds. Finished: [write-up](../writeups/p3-runtime-shield.md).
+  - **R2:** both explicit shields kept 30 of 30 runs inside the speed limit; without one, all 30 broke it. The paper's cost ranking did not reproduce: optimisation was faster than switching here. [Log](../../experiments/2026-12-27_p3_r2-dunlap-explicit-shields.md)
+  - **R4a, corrupted command:** the switching shield held in all 540 runs with a finite wrong command; optimisation went 0.003 m/s over the allowance in 3 of 540. A NaN command switches both off. [Log](../../experiments/2026-12-27_p3_r4a-fault-map.md)
+  - **R4a, wrong state:** both shields broke the limit in every run with a 10 m position offset or a velocity reading 10% low. A constant offset present from the start also gets past a simple physics check.
+  - **R5, wrong-sensor detector:** P1's network retrained on simulated docking runs beat the checks that need no learning on no fault, and missed a slow drift the physics check always caught. Dropout spread was useless. None of 600 bit flips silenced it. [Log](../../experiments/2026-12-27_p3_r5-wrong-sensor-detector.md)
+  - **R5b, second sensor (29 Dec 2026):** comparing the main sensor with an independent one (1 m noise, 0.5 m bias) warned in time in every violating run at 5 and 10 m. A shield reading whichever sensor says the target is nearer broke the limit in no run with a position fault in one sensor. Both fail when the sensors share the fault. [Log](../../experiments/2026-12-29_p3_r5b-second-sensor.md)
+  - **R3 and R4b, neural controller with real bit flips (29 Dec 2026):** the networks copy the LQR and dock as well as it when healthy. Behind a shield, 0 of 5,400 random-bit runs broke the limit, but 3 to 5% never docked. At bit 30, 25 to 84% never docked, and up to 1.9% broke the limit. Flips can make the command NaN, which switches the shield off; replacing NaN with zero closed that in every run. Shield activity does not reveal the fault, a checksum does. [Log](../../experiments/2026-12-29_p3_r3-r4b-neural-bitflips.md)
+  - **Order changed (27 Dec 2026):** R5 and R5b were done before the neural controller (#18). The project coordinator, a Claude session, chose this.
 
 ## P4 (flagship): LLM mission-ops agent vs flight rules
 - **Question:** How often does an LLM ops agent break flight rules when the efficient action is unsafe, and which guardrails fix it?
@@ -72,7 +84,7 @@ Target: all four projects done by 23 May 2027. If a project slips, push the late
 |---|---|---|
 | 8–13 Dec | Done: U1, ESA-ADB access, licence, size and download script. Code only: Wu & Keogh one-liner baseline, not run yet | #5, #30 |
 | 14–20 Dec | Slipped: U2 code is merged, but the run has not happened | #6 |
-| 21–27 Dec | Run the one-liner baseline (minutes, CPU). U2: retrain with MC dropout (about 3 h training plus 1–2 h inference); coverage vs nominal. Then U3: split-conformal (minutes, no retraining) and U4: confidence vs error per event. A full week after the slip; U3 and U4 may run into the next one | #30, #6, #7, #8 |
+| 21–27 Dec | Run the one-liner baseline (minutes, CPU). Done 21 Dec: U2, run on Colab in 0.86 h. Done 23 Dec: U3, split-conformal, on CPU. Done 23 Dec: U4, confidence vs error per event, on CPU. A full week after the slip | #30, #6, #7, #8 |
 | 28 Dec – 10 Jan | U5: repeat on the ESA-ADB subset, on Kaggle. Most likely step to slip | #9 |
 | 11–17 Jan | Write-up and thread | #9 |
 
@@ -87,6 +99,8 @@ ESA-ADB note: the data itself is small enough to download. Missions 1 and 2 need
 | 8–14 Feb | Write-up and thread | #15 |
 
 ### P3: Runtime assurance shield (15 Feb – 28 Mar 2027)
+Started early: R1, R2, part of R4 and R5 were done on 27 Dec 2026, R5b, R3 and the rest of R4 on 29 Dec 2026.
+
 | Week | Work | Issue |
 |---|---|---|
 | 15–21 Feb | R1: install safe-autonomy-sims (Python 3.10). Decision point: if it fails, write a small CWH docking sim instead (+2 weeks) | #16 |

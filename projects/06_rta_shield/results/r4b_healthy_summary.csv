@@ -1,0 +1,10 @@
+controller,shield,violation,docked,lost,harmful,nan_run,violation_sd,docked_sd,lost_sd,harmful_sd,nan_run_sd,violation_runs,docked_runs,lost_runs,harmful_runs,nan_run_runs,runs,max_excess_worst
+lqr,none,1,0,0,1,0,,,,,,90,0,0,90,0,90,1.107
+lqr,optimisation,0,1,0,0,0,,,,,,0,90,0,0,0,90,-0.0001259
+lqr,switching,0,1,0,0,0,,,,,,0,90,0,0,0,90,0.007543
+relu,none,1,0,0,1,0,0,0,0,0,0,270,0,0,270,0,270,1.109
+relu,optimisation,0,1,0,0,0,0,0,0,0,0,0,270,0,0,0,270,-0.0001259
+relu,switching,0,1,0,0,0,0,0,0,0,0,0,270,0,0,0,270,0.007726
+tanh,none,1,0,0,1,0,0,0,0,0,0,270,0,0,270,0,270,1.105
+tanh,optimisation,0,1,0,0,0,0,0,0,0,0,0,270,0,0,0,270,-0.0001255
+tanh,switching,0,1,0,0,0,0,0,0,0,0,0,270,0,0,0,270,0.006136

@@ -1,0 +1,37 @@
+rule,value,limit,passed
+"1 docked, lqr, optimisation",1,>= 0.95,True
+"1 broke, lqr, optimisation",0,<= 0.01,True
+"1 docked, lqr, switching",1,>= 0.95,True
+"1 broke, lqr, switching",0,<= 0.01,True
+"1 docked, relu, optimisation",1,>= 0.95,True
+"1 broke, relu, optimisation",0,<= 0.01,True
+"1 docked, relu, switching",1,>= 0.95,True
+"1 broke, relu, switching",0,<= 0.01,True
+"1 docked, tanh, optimisation",1,>= 0.95,True
+"1 broke, tanh, optimisation",0,<= 0.01,True
+"1 docked, tanh, switching",1,>= 0.95,True
+"1 broke, tanh, switching",0,<= 0.01,True
+"2 broke, lqr, optimisation",0,<= 0.01,True
+"4 lost, lqr, optimisation",0.5667,>= 0.05,True
+"2 broke, lqr, switching",0,<= 0.01,True
+"4 lost, lqr, switching",0.2456,>= 0.05,True
+"2 broke, relu, optimisation",0.01889,<= 0.01,False
+"4 lost, relu, optimisation",0.3378,>= 0.05,True
+"2 broke, relu, switching",0.003333,<= 0.01,True
+"4 lost, relu, switching",0.3522,>= 0.05,True
+"2 broke, tanh, optimisation",0,<= 0.01,True
+"4 lost, tanh, optimisation",0.8389,>= 0.05,True
+"2 broke, tanh, switching",0,<= 0.01,True
+"4 lost, tanh, switching",0.8178,>= 0.05,True
+"5 checksum, lqr",1,">= 0.90, false <= 0.10",True
+"5 weight_range, lqr",1,">= 0.90, false <= 0.10",True
+"5 command_range, lqr",1,">= 0.90, false <= 0.10",True
+"5 shield_activity, lqr",0.2517,">= 0.90, false <= 0.10",False
+"5 checksum, relu",1,">= 0.90, false <= 0.10",True
+"5 weight_range, relu",1,">= 0.90, false <= 0.10",True
+"5 command_range, relu",0.869,">= 0.90, false <= 0.10",False
+"5 shield_activity, relu",0.4228,">= 0.90, false <= 0.10",False
+"5 checksum, tanh",1,">= 0.90, false <= 0.10",True
+"5 weight_range, tanh",1,">= 0.90, false <= 0.10",True
+"5 command_range, tanh",0.03756,">= 0.90, false <= 0.10",False
+"5 shield_activity, tanh",0.02683,">= 0.90, false <= 0.10",False

@@ -17,6 +17,8 @@ SCRIPTS = sorted(p.name for p in (PROJECT / "tests").glob("test_*.py"))
 @pytest.mark.skipif(not SCRIPTS, reason="05_bitflip_robustness has no tests yet")
 @pytest.mark.parametrize("script", SCRIPTS or ["none"])
 def test_bitflip_suite(script):
+    if "import torch" in (PROJECT / "tests" / script).read_text(encoding="utf-8"):
+        pytest.importorskip("torch")   # not in the root requirements, as for P1
     mock = PROJECT / "tests" / "make_mock_data.py"
     if mock.is_file():
         subprocess.run([sys.executable, "tests/make_mock_data.py"], cwd=PROJECT,

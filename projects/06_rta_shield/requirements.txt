@@ -1,5 +1,12 @@
 # P3 runs on Python 3.10 (safe-autonomy-sims requires >=3.10,<3.11).
 # CI installs this file in the separate Python 3.10 job.
 pytest==9.2.0
-# Uncomment in phase R1, once the licence is checked:
+# AFRL's shield library, all that the runs import. Its licence file says only
+# "This software is government owned.", so it is a dependency: never copy its code here.
+run-time-assurance==1.18.5
+matplotlib>=3.8,<4
+pandas>=2,<3
+# Only for the learned detector (R5). Not installed in CI, which skips those tests:
+# torch==2.12.1
+# Only to repeat the R1 install check (pulls in torch, tensorflow and ray, about 150 packages):
 # safe-autonomy-sims==4.2.3

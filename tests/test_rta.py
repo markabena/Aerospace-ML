@@ -2,7 +2,9 @@
 
 Same pattern as tests/test_telemetry.py: each script in the project's tests/
 folder runs by subprocess from the project folder and must print PASSED.
-Skipped cleanly while the project has no tests yet.
+Skipped cleanly while the project has no tests yet, and outside Python 3.10:
+the repo's 3.11 job does not install this project's requirements, and the
+separate 3.10 job runs every one of these scripts.
 """
 import subprocess
 import sys
@@ -15,6 +17,7 @@ SCRIPTS = sorted(p.name for p in (PROJECT / "tests").glob("test_*.py"))
 
 
 @pytest.mark.skipif(not SCRIPTS, reason="06_rta_shield has no tests yet")
+@pytest.mark.skipif(sys.version_info[:2] != (3, 10), reason="P3 runs on Python 3.10, in its own CI job")
 @pytest.mark.parametrize("script", SCRIPTS or ["none"])
 def test_rta_suite(script):
     mock = PROJECT / "tests" / "make_mock_data.py"

@@ -1,0 +1,4 @@
+shield,violation_mean,violation_sd,docked_mean,docked_sd,max_excess_mean,max_excess_sd,delta_v_mean,delta_v_sd,intervention_rate_mean,intervention_rate_sd,steps_mean,steps_sd,reached_mean,reached_sd,worst_excess
+none,1,0,0,0,26.5364,2.47448,179.224,3.12434,0,0,1831.07,134.528,1,0,34.9395
+optimisation,0,0,1,0,-7.65784e-05,2.65641e-05,53.4608,1.46091,0.886138,0.00106022,1667.73,47.046,1,0,0.000165716
+switching,0,0,1,0,-0.000132358,1.83049e-05,148.354,3.62789,0.495579,0.0108438,1823.23,42.9505,1,0,-1.17686e-05

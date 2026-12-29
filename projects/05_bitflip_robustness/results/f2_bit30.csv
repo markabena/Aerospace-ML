@@ -1,0 +1,2 @@
+mode,kind,bit,n,loud_mean,detection_changed_mean,forecast_shifted_mean,negligible_mean,worse_mean,greco_sdc_mean,loud_sd,detection_changed_sd,forecast_shifted_sd,negligible_sd,worse_sd,greco_sdc_sd
+single,weight,30,1188,0.00000,0.06481,0.19024,0.74495,0.05303,0.00381,0.00000,0.02333,0.02782,0.03535,0.03499,0.00242

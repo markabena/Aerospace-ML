@@ -1,0 +1,8 @@
+{
+ "python": "3.11.18",
+ "torch": "2.15.0+cu132",
+ "numpy": "2.4.6",
+ "pandas": "3.1.1",
+ "device": "cpu, 4 worker processes, 1 thread each",
+ "commit_f5_int8_faults": "31cde48"
+}

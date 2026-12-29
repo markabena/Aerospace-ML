@@ -1,0 +1,29 @@
+condition,shield,min,median,size
+frozen,optimisation,2,25,35
+frozen,switching,33,49,55
+position_drift 0.05,optimisation,31,59,75
+position_drift 0.05,switching,14,40,79
+position_drift 0.2,optimisation,14,22,90
+position_drift 0.2,switching,1,11,87
+position_offset 10,optimisation,14,17,90
+position_offset 10,switching,1,2,90
+position_offset 100,optimisation,2,2,90
+position_offset 100,switching,1,1,90
+position_offset 25,optimisation,5,6,90
+position_offset 25,switching,1,2,90
+position_offset 5,optimisation,57,57,1
+position_offset 5,switching,1,18,87
+position_offset 50,optimisation,3,3,90
+position_offset 50,switching,1,1,90
+position_offset_from_start 10,optimisation,22,62,90
+position_offset_from_start 10,switching,2,12,90
+position_offset_from_start 100,optimisation,3,15,90
+position_offset_from_start 100,switching,1,7,90
+position_offset_from_start 25,optimisation,9,37,90
+position_offset_from_start 25,switching,2,9.5,90
+position_offset_from_start 5,optimisation,116,116.5,2
+position_offset_from_start 5,switching,7,53.5,90
+position_offset_from_start 50,optimisation,5,24.5,90
+position_offset_from_start 50,switching,2,8,90
+zeros,optimisation,11,16,85
+zeros,switching,9,23,87

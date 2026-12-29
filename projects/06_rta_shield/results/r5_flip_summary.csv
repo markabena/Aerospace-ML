@@ -1,0 +1,3 @@
+group,silenced_mean,silenced_sd,crying_wolf_mean,crying_wolf_sd,flips,silenced_flips,crying_flips,silenced_caught_by_checksum,crying_caught_by_checksum,silenced_caught_by_weight_range,crying_caught_by_weight_range
+bit30,0,0,0.1633,0.04041,300,0,49,0,49,0,49
+bits20to31,0,0,0.01333,0.005774,300,0,4,0,4,0,4
