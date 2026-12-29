@@ -32,6 +32,7 @@ import argparse
 import hashlib
 import shutil
 import struct
+import subprocess
 import sys
 import urllib.request
 import zipfile
@@ -59,6 +60,7 @@ LIGHTWEIGHT_CHANNELS = {
 }
 
 CHUNK = 1 << 20
+DEFLATE64 = 9          # zip compression method that Python's zipfile cannot read
 TAIL_BYTES = 1 << 16  # enough for the end-of-central-directory record
 
 
@@ -215,6 +217,21 @@ def _wanted(name: str, channels: set[str] | None) -> bool:
     return True
 
 
+def _unzip_member(zip_path: Path, info: zipfile.ZipInfo, target: Path) -> None:
+    """Write one member with the ``unzip`` program, which also checks its CRC.
+
+    One file in ESA-Mission1.zip is packed with Deflate64, which Python's zipfile
+    cannot read. ``unzip`` can, and is present on Colab, Kaggle, Linux and macOS.
+    """
+    if shutil.which("unzip") is None:
+        raise RuntimeError(f"{info.filename} needs the 'unzip' program; install it and run again")
+    with open(target, "wb") as out:
+        subprocess.run(["unzip", "-p", str(zip_path), info.filename], stdout=out, check=True)
+    if target.stat().st_size != info.file_size:
+        raise RuntimeError(f"{info.filename}: unzip wrote {target.stat().st_size} bytes, "
+                           f"expected {info.file_size}")
+
+
 def extract(zip_path: Path, dest: Path, channels: set[str] | None = None) -> list[str]:
     """Extract members (optionally a channel subset) safely; return names."""
     written = []
@@ -224,8 +241,11 @@ def extract(zip_path: Path, dest: Path, channels: set[str] | None = None) -> lis
             if info.is_dir() or not _wanted(info.filename, channels):
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
-            with zf.open(info) as src, open(target, "wb") as out:
-                shutil.copyfileobj(src, out, CHUNK)
+            if info.compress_type == DEFLATE64:
+                _unzip_member(zip_path, info, target)
+            else:
+                with zf.open(info) as src, open(target, "wb") as out:
+                    shutil.copyfileobj(src, out, CHUNK)
             written.append(info.filename)
     return written
 

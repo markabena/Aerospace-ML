@@ -1,9 +1,12 @@
 """Checks for src/run_esa_fit.py on a made-up mission folder. No network; the timing
 test needs torch and is skipped without it (the rest runs in CI)."""
+import http.server
 import importlib.util
 import json
 import sys
 import tempfile
+import threading
+import zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -60,8 +63,64 @@ assert (picks[2]["train_months"], picks[2]["dropout_stride"]) == (5, 10)
 assert fit.choose(t, limit=1)[1] is None
 print("  PASS")
 
+print("TEST 4: a download that keeps dropping is continued, not restarted")
+payload = np.random.default_rng(0).bytes(3_000_000)
+seen = []
+
+
+class Flaky(http.server.BaseHTTPRequestHandler):
+    """Answers like Zenodo (206, chunked, no Content-Length), but drops after 1.2 MB."""
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        start = int(self.headers["Range"].split("=")[1].split("-")[0])
+        seen.append(start)
+        self.send_response(206)
+        self.send_header("Content-Range", f"bytes {start}-{len(payload) - 1}/{len(payload)}")
+        self.send_header("Transfer-Encoding", "chunked")
+        self.end_headers()
+        body = b"" if self.path == "/dead" else payload[start:start + 1_200_000]
+        for i in range(0, len(body), 100_000):
+            piece = body[i:i + 100_000]
+            self.wfile.write(b"%x\r\n" % len(piece) + piece + b"\r\n")
+        if body and start + len(body) == len(payload):
+            self.wfile.write(b"0\r\n\r\n")
+        self.close_connection = True
+
+
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Flaky)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+base = f"http://127.0.0.1:{server.server_address[1]}"
+fit.download_resumable(base + "/a", tmp / "a.zip", wait=0)
+assert (tmp / "a.zip").read_bytes() == payload and len(seen) >= 3 and seen == sorted(set(seen)), seen
+try:
+    fit.download_resumable(base + "/dead", tmp / "b.zip", max_stalls=2, wait=0)
+    raise AssertionError("a dead server must stop the run")
+except RuntimeError as e:
+    assert "download failed" in str(e)
+server.shutdown()
+print("  PASS")
+
+print("TEST 5: a Deflate64 member is extracted (Python's zipfile alone cannot)")
+# Uncompressed deflate blocks are valid Deflate64 too, so a stored-block zip
+# relabelled as method 9 is a real Deflate64 file.
+text = b"ID,Channel\n" * 9000
+z64 = tmp / "d64.zip"
+with zipfile.ZipFile(z64, "w", zipfile.ZIP_DEFLATED, compresslevel=0) as zf:
+    zf.writestr("M/labels.csv", text)
+raw = bytearray(z64.read_bytes())
+raw[8:10] = b"\x09\x00"
+raw[raw.index(b"PK\x01\x02") + 10] = 9
+z64.write_bytes(raw)
+assert dl.extract(z64, tmp / "d64") == ["M/labels.csv"]
+assert (tmp / "d64" / "M" / "labels.csv").read_bytes() == text
+print("  PASS")
+
 if importlib.util.find_spec("torch"):
-    print("TEST 4: the whole run on CPU, both missions")
+    print("TEST 6: the whole run on CPU, both missions")
     fit.main(tmp / "out", tmp / "raw", "cpu", fetch=fake_fetch, train_steps=2, infer_batches=1, n=2000)
     res = json.loads((tmp / "out" / "results" / "u5_fit_info.json").read_text())
     assert res["decision"]["memory_fits"] in (True, False)
@@ -69,6 +128,6 @@ if importlib.util.find_spec("torch"):
     assert len(pd.read_csv(tmp / "out" / "results" / "u5_fit_channels.csv")) == 17
     print("  PASS")
 else:
-    print("TEST 4: skipped, torch is not installed")
+    print("TEST 6: skipped, torch is not installed")
 
 print("ALL ESA FIT CHECK TESTS PASSED")
