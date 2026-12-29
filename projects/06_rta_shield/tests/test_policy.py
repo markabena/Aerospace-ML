@@ -55,6 +55,15 @@ def test_draws_cover_every_tensor_and_bit():
     assert {rn.draw_flip(clean, "bit30", rng)[2] for _ in range(20)} == {30}
 
 
+def test_reload_brings_the_clean_controller_back():
+    clean = network()
+    faulty = {**clean, "2.bias": clean["2.bias"] + 1}
+    p, x = rn.Primary("tanh", clean, faulty, onset=3, repaired=10), np.ones(6)
+    good = policy.command(clean, x, "tanh")
+    assert [np.allclose(p(k, x), good) for k in (2, 3, 9, 10)] == [True, False, False, True]
+    assert [rn.next_check(k, 10) for k in (3, 10, 11)] == [10, 20, 20]
+
+
 def test_values_above_one():
     clean = network()
     clean["1.bias"][5], clean["0.weight"][2, 1] = -1.0, 1.99

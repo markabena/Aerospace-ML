@@ -52,7 +52,7 @@ Each project feeds the next: P1 builds the detector, P2 corrupts it, P3 catches 
 - **Compute:** CPU; RL training on Kaggle if needed.
 - **Done when:** shield performance under injected faults, compared with fault-free.
 - **Folder:** [`projects/06_rta_shield/`](../../projects/06_rta_shield/README.md). Runs on Python 3.10 (`safe-autonomy-sims` requires >=3.10,<3.11).
-- **Status: started early (27 Dec 2026).** R1 to R5 done, 3 seeds. R6 (write-up) is next.
+- **Status: started early (27 Dec 2026).** R1 to R5 done, 3 seeds. Finished: [write-up](../writeups/p3-runtime-shield.md).
   - **R2:** both explicit shields kept 30 of 30 runs inside the speed limit; without one, all 30 broke it. The paper's cost ranking did not reproduce: optimisation was faster than switching here. [Log](../../experiments/2026-12-27_p3_r2-dunlap-explicit-shields.md)
   - **R4a, corrupted command:** the switching shield held in all 540 runs with a finite wrong command; optimisation went 0.003 m/s over the allowance in 3 of 540. A NaN command switches both off. [Log](../../experiments/2026-12-27_p3_r4a-fault-map.md)
   - **R4a, wrong state:** both shields broke the limit in every run with a 10 m position offset or a velocity reading 10% low. A constant offset present from the start also gets past a simple physics check.

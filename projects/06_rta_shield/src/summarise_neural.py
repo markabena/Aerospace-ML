@@ -92,6 +92,13 @@ def nan_table(flips):
         worst_excess=("max_excess", "max")).reset_index()
 
 
+def reload_table(runs, flips):
+    """R4c next to the same flips without a reload (R4b, no guard)."""
+    before = flips[(flips.group == "bit30") & (flips.shield != "none") & ~flips.guard & (flips.rep < runs.rep.max() + 1)]
+    both = pd.concat([before.assign(period="never"), runs.assign(period=runs.period.astype(str))])
+    return per_seed(both, ["controller", "shield", "period"], "network", ["docked", "violation", "lost"])
+
+
 def figure(table, path):
     names = {"tanh": "neural, tanh", "relu": "neural, ReLU", "lqr": "LQR gains"}
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.6), sharey=True)
@@ -137,6 +144,9 @@ def main():
     for name, t in (("healthy_summary", h), ("flip_summary", f), ("checks", checks), ("nan_runs", nan_table(pd.concat([flips, above1]))),
                     ("rules", rules(h, f, checks))):
         t.to_csv(RESULTS / f"r4b_{name}.csv", index=False, float_format="%.4g")
+    if (RESULTS / "r4c_reload.csv").exists():
+        reload_table(add_outcomes(pd.read_csv(RESULTS / "r4c_reload.csv")), flips).to_csv(
+            RESULTS / "r4c_summary.csv", index=False, float_format="%.4g")
     figure(f, RESULTS / "r4b_flips.png")
 
 
