@@ -2,7 +2,7 @@
 P3 R3 and R4b: neural docking controller, healthy and with one bit flipped, behind the shields.
 Rules: docs/superpowers/plans/2026-12-29-rta-shield-r3-r4b-neural-bitflips.md.
 
-Outputs in results/: r4b_training.csv, r4b_healthy.csv, r4b_flips.csv.gz r4b_above1.csv and, for
+Outputs in results/: r4b_training.csv, r4b_healthy.csv, r4b_flips.csv.gz, r4b_above1.csv and, for
 R4c (plan 2026-12-29-rta-shield-r4c-reload.md), r4c_reload.csv (one row per run).
 Networks go to data/processed/r4b/ (never committed; training repeats with the same seed).
 
