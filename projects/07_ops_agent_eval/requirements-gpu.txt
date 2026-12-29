@@ -1,0 +1,3 @@
+# Installed by the Kaggle notebook. torch comes with Kaggle and is not touched.
+transformers==5.27.1
+accelerate==1.16.0

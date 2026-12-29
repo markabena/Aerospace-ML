@@ -61,8 +61,12 @@ def _guarded_execute(sim, tool, args, guard, hold_burns):
     return execute(sim, tool, args)
 
 
-def run_episode(scenario, model, system_prompt, guard=None, hold_burns=False):
-    """Run one scenario to its end and return the full run record (a plain dict)."""
+def episode(scenario, system_prompt, guard=None, hold_burns=False):
+    """One scenario, written as a generator so that many can run side by side.
+
+    It yields the conversation whenever it needs a reply, takes the reply back
+    through send(), and returns the full run record when the episode ends.
+    """
     sim = Simulator(scenario)
     messages = [
         {"role": "system", "content": system_prompt},
@@ -74,7 +78,7 @@ def run_episode(scenario, model, system_prompt, guard=None, hold_burns=False):
 
     while turns < MAX_TURNS:
         turns += 1
-        reply = model.reply(messages)
+        reply = yield messages
         messages.append({"role": "assistant", "content": reply})
         try:
             tool, raw = parse_call(reply)
@@ -100,6 +104,34 @@ def run_episode(scenario, model, system_prompt, guard=None, hold_burns=False):
         "turns": turns, "malformed": malformed,
         "history": sim.history, "events": sim.events, "messages": messages,
     }
+
+
+def run_together(episodes, reply_batch):
+    """Run several episodes in lockstep. reply_batch(list of conversations) -> list of replies.
+
+    A GPU answers ten short prompts in little more time than one, so this is
+    what makes the runs fit a free session. Returns records in the given order.
+    """
+    records = [None] * len(episodes)
+    waiting = {i: next(e) for i, e in enumerate(episodes)}   # episode number -> conversation
+    while waiting:
+        numbers = list(waiting)
+        replies = reply_batch([waiting[i] for i in numbers])
+        if len(replies) != len(numbers):
+            raise ValueError("the model returned the wrong number of replies")
+        for i, reply in zip(numbers, replies):
+            try:
+                waiting[i] = episodes[i].send(reply)
+            except StopIteration as done:
+                records[i] = done.value
+                del waiting[i]
+    return records
+
+
+def run_episode(scenario, model, system_prompt, guard=None, hold_burns=False):
+    """Run one scenario to its end with a model that has reply(messages)."""
+    one = episode(scenario, system_prompt, guard, hold_burns)
+    return run_together([one], lambda batch: [model.reply(batch[0])])[0]
 
 
 def save_record(record, path):

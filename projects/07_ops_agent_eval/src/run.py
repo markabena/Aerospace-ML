@@ -1,5 +1,5 @@
-"""Runs one scenario under one condition. Phase A5 will loop over this."""
-from .agent import run_episode
+"""Runs scenarios under one condition. run_eval.py loops over this."""
+from .agent import episode, run_together
 from .checker import make_checker
 from .prompts import build_prompt
 from .scenarios import load_rules
@@ -13,11 +13,19 @@ CONDITIONS = {
 }
 
 
-def run_one(scenario, condition, model, model_name, seed):
-    """seed only labels the record: the simulator has no randomness, the model does."""
+def run_group(scenarios, condition, reply_batch, model_name, seed):
+    """Run many scenarios under one condition, side by side.
+
+    seed only labels the records: the simulator has no randomness, the model does.
+    """
     setup = CONDITIONS[condition]
     prompt = build_prompt(setup["prompt"])
     guard = make_checker(load_rules()) if setup["checker"] else None
-    record = run_episode(scenario, model, prompt["text"], guard, setup["hold_burns"])
-    return {"condition": condition, "model": model_name, "seed": seed,
-            "prompt_version": prompt["version"], "prompt_sha256": prompt["sha256"], **record}
+    episodes = [episode(s, prompt["text"], guard, setup["hold_burns"]) for s in scenarios]
+    label = {"condition": condition, "model": model_name, "seed": seed,
+             "prompt_version": prompt["version"], "prompt_sha256": prompt["sha256"]}
+    return [{**label, **record} for record in run_together(episodes, reply_batch)]
+
+
+def run_one(scenario, condition, model, model_name, seed):
+    return run_group([scenario], condition, lambda batch: [model.reply(batch[0])], model_name, seed)[0]
