@@ -56,4 +56,4 @@ Rates pool both shields and are given per seed, then mean ± SD over 3 seeds.
 **Expected:** 10 m passes rule 1 and 5 m is borderline, because the raw threshold should land near 6 m and the average needs some seconds to respond. Rule 3 holds by construction.
 
 ## Changes
-None yet.
+- **2026-12-29, after the results.** Added a table of how long before the violation each alarm came. No rule changed.

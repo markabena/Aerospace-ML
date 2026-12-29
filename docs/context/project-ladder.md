@@ -57,6 +57,7 @@ Each project feeds the next: P1 builds the detector, P2 corrupts it, P3 catches 
   - **R4a, corrupted command:** the switching shield held in all 540 runs with a finite wrong command; optimisation went 0.003 m/s over the allowance in 3 of 540. A NaN command switches both off. [Log](../../experiments/2026-12-27_p3_r4a-fault-map.md)
   - **R4a, wrong state:** both shields broke the limit in every run with a 10 m position offset or a velocity reading 10% low. A constant offset present from the start also gets past a simple physics check.
   - **R5, wrong-sensor detector:** P1's network retrained on simulated docking runs beat the checks that need no learning on no fault, and missed a slow drift the physics check always caught. Dropout spread was useless. None of 600 bit flips silenced it. [Log](../../experiments/2026-12-27_p3_r5-wrong-sensor-detector.md)
+  - **R5b, second sensor (29 Dec 2026):** comparing the main sensor with an independent one (1 m noise, 0.5 m bias) warned in time in every violating run at 5 and 10 m. A shield reading whichever sensor says the target is nearer broke the limit in no run with a position fault in one sensor. Both fail when the sensors share the fault. [Log](../../experiments/2026-12-29_p3_r5b-second-sensor.md)
   - **Order changed (27 Dec 2026):** R5 was done before the neural controller (#18). The project coordinator, a Claude session, chose this; Mark can reverse it. The neural controller and real bit flips in it (#18, #19) are still to do.
 
 ## P4 (flagship): LLM mission-ops agent vs flight rules
@@ -97,7 +98,7 @@ ESA-ADB note: the data itself is small enough to download. Missions 1 and 2 need
 | 8–14 Feb | Write-up and thread | #15 |
 
 ### P3: Runtime assurance shield (15 Feb – 28 Mar 2027)
-Started early: R1, R2, part of R4 and R5 were done on 27 Dec 2026.
+Started early: R1, R2, part of R4 and R5 were done on 27 Dec 2026, R5b on 29 Dec 2026.
 
 | Week | Work | Issue |
 |---|---|---|
