@@ -70,6 +70,13 @@ with tempfile.TemporaryDirectory() as folder:
     run_eval.main([SPEC], "dev", seeds=(0,), out=out, load_model=FakeModel)
     check("results from an old prompt are run again", FakeModel.loads == 2
           and json.loads(path.read_text())["identity"]["prompt_sha256"] != "old prompt")
+    group = json.loads(path.read_text())
+    group["identity"]["agent_side"] = "old simulator"
+    path.write_text(json.dumps(group))
+    loads = FakeModel.loads
+    run_eval.main([SPEC], "dev", seeds=(0,), out=out, load_model=FakeModel)
+    check("results from an old simulator or checker are run again", FakeModel.loads == loads + 1
+          and json.loads(path.read_text())["identity"]["agent_side"] != "old simulator")
     path.write_text("{ half a fi")
     run_eval.main([SPEC], "dev", seeds=(0,), out=out, load_model=FakeModel)
     check("a damaged file is run again", len(json.loads(path.read_text())["records"]) == 10)

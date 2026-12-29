@@ -26,7 +26,9 @@ def group_path(out, split, model_name, condition, seed):
 def _identity(spec, condition, scenarios):
     """Everything that must match for a saved group to count as done."""
     digest = hashlib.sha256(json.dumps(scenarios, sort_keys=True).encode()).hexdigest()
+    code = freeze.current()
     return {"model": spec["name"], "revision": spec["revision"],
+            "agent_side": code["agent_side"], "rules": code["rules"],
             "prompt_sha256": build_prompt(CONDITIONS[condition]["prompt"])["sha256"],
             "scenarios_sha256": digest}
 
