@@ -1,0 +1,59 @@
+{
+ "device": "Tesla T4",
+ "python": "3.13.18",
+ "torch": "2.14.1+cu130",
+ "numpy": "2.4.6",
+ "pandas": "2.2.3",
+ "cpus": 2,
+ "rates": {
+  "1": {
+   "train_steps_per_s": 200.35238953316383,
+   "windows_per_s": 50564.093092497045
+  },
+  "2": {
+   "train_steps_per_s": 201.2823394581839,
+   "windows_per_s": 50554.79146174347
+  }
+ },
+ "decision": {
+  "disk_fits": true,
+  "memory_fits": true,
+  "compute_fits": true,
+  "option": {
+   "1": {
+    "train_months": 3,
+    "dropout_stride": 10,
+    "total_hours": 7.672993570443217
+   },
+   "2": {
+    "train_months": 1,
+    "dropout_stride": 10,
+    "total_hours": 6.754239969683526
+   }
+  },
+  "enough_test_anomalies": {
+   "1": true,
+   "2": false
+  }
+ },
+ "missions": [
+  {
+   "mission": 1,
+   "fetch_seconds": 1257.218659877777,
+   "grid_seconds": 39.98196482658386,
+   "free_disk_gb_before": 120.81289216,
+   "free_disk_gb_after_extract": 120.231952384,
+   "peak_memory_gb": 1.503248384,
+   "ram_gb": 13.605818368
+  },
+  {
+   "mission": 2,
+   "fetch_seconds": 1282.149828195572,
+   "grid_seconds": 35.20020294189453,
+   "free_disk_gb_before": 120.748883968,
+   "free_disk_gb_after_extract": 120.081788928,
+   "peak_memory_gb": 1.503248384,
+   "ram_gb": 13.605818368
+  }
+ ]
+}

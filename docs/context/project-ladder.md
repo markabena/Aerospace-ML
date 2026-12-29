@@ -88,7 +88,7 @@ Target: all four projects done by 23 May 2027. If a project slips, push the late
 | 28 Dec – 10 Jan | U5: repeat on the ESA-ADB subset, on Kaggle. Most likely step to slip | #9 |
 | 11–17 Jan | Write-up and thread | #9 |
 
-ESA-ADB note: the data itself is small enough to download. Missions 1 and 2 need about 7.9 GB of disk, or 15.8 GB with the zips kept ([measured 2026-12-08](../../projects/02_telemetry_anomaly/data/ESA_ADB.md)). The authors' full pipeline is the problem: [their README](https://github.com/kplabs-pl/ESA-ADB) recommends 512 GB of free disk for the artifacts of all experiments and 64 GB of RAM (32 GB minimum). Use the authors' lightweight channel subsets and say so in the write-up. Kaggle and Colab disk and RAM limits are not confirmed yet; measure them in a session before U5.
+ESA-ADB note: the data itself is small enough to download. Missions 1 and 2 need about 7.9 GB of disk, or 15.8 GB with the zips kept ([measured 2026-12-08](../../projects/02_telemetry_anomaly/data/ESA_ADB.md)). The authors' full pipeline is the problem: [their README](https://github.com/kplabs-pl/ESA-ADB) recommends 512 GB of free disk for the artifacts of all experiments and 64 GB of RAM (32 GB minimum). Use the authors' lightweight channel subsets and say so in the write-up. They fit one free Colab session ([measured 2026-12-29](../../experiments/2026-12-29_p1_u5-fit-check.md)).
 
 ### P2: Bit-flip robustness (18 Jan – 14 Feb 2027)
 | Week | Work | Issue |
