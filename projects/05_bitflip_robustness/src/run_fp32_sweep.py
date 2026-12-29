@@ -159,8 +159,11 @@ def main(seeds=SEEDS, channels=CHANNELS, bits=BITS, n_weight=N_WEIGHT, n_bias=N_
                     data_dir, weights_dir, work_dir, results_dir, workers, name)
 
 
-def run_jobs(worker, jobs, data_dir, weights_dir, work_dir, results_dir, workers, name):
-    """Run ``worker`` on every job (folders appended) and join the CSVs into results/<name>.csv."""
+def run_jobs(worker, jobs, data_dir, weights_dir, work_dir, results_dir, workers, name, int_columns=()):
+    """Run ``worker`` on every job (folders appended) and join the CSVs into results/<name>.csv.
+
+    ``int_columns`` are written as exact integers: the 7 significant digits used
+    for floats would round stored int32 values above 10^7."""
     data_dir = Path(data_dir or p1.P1_ROOT / "data" / "raw")
     weights_dir = Path(weights_dir or p1.P1_ROOT / "data" / "processed" / "u2_mc")
     work_dir = Path(work_dir or PROJECT / "data" / "processed" / name)
@@ -174,6 +177,7 @@ def run_jobs(worker, jobs, data_dir, weights_dir, work_dir, results_dir, workers
     else:
         paths = [worker(j) for j in jobs]
     df = pd.concat([pd.read_csv(p) for p in paths], ignore_index=True)
+    df = df.astype({c: "Int64" for c in int_columns})
     df.to_csv(results_dir / f"{name}.csv", index=False, float_format="%.7g")
     return df
 

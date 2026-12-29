@@ -3,9 +3,10 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from src import bitflip as bf, checks, quantise as q  # noqa: E402
+from src import bitflip as bf, checks, quantise as q, run_fp32_sweep as engine  # noqa: E402
 
 
 def state():
@@ -68,6 +69,25 @@ def test_integer_flips_undo_and_checks_work_on_stored_integers():
 def test_dense_can_be_limited_to_weights():
     f = bf.sample_dense(q.quantise(state())[0], 0.1, 7, np.random.default_rng(0), kind="weight")
     assert f.targets and all("weight" in k for k in f.targets)
+
+
+def _big_int_worker(job):
+    value, *_, work_dir = job
+    path = Path(work_dir) / f"{value}.csv"
+    after = bf.flip_bit(np.array([value], np.int32), [0], 30)[0]
+    pd.DataFrame([{"value_before": np.nan, "value_after": np.nan},
+                  {"value_before": value, "value_after": after}]).to_csv(path, index=False)
+    return path
+
+
+def test_joined_csv_keeps_large_integers_exact():
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        engine.run_jobs(_big_int_worker, [(4513,)], tmp, tmp, tmp / "work", tmp / "res", 1, "big",
+                        int_columns=("value_before", "value_after"))
+        row = pd.read_csv(tmp / "res" / "big.csv").iloc[1]
+        assert row["value_after"] == 4513 + 2 ** 30                   # 7 digits would round it
 
 
 if __name__ == "__main__":

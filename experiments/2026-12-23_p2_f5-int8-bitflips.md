@@ -82,7 +82,7 @@ Source: [`f5_checks.csv`](../projects/05_bitflip_robustness/results/f5_checks.cs
 - **[Shehayib 2026](https://arxiv.org/abs/2612.09186)** (preprint, Mars-image CNNs, not re-run): int8 weights robust, int32 biases fragile. Same pattern here, on a different network and task.
 
 ## Failure cases
-1. **All events lost, uncertainty flat.** P-1, seed 0, `lstm1.bias_hh_l0` index 226, bit 24: stored value 4,513 becomes 16,781,730. The clean model finds 2 of 3 events; the faulty one finds none. Sigma ratio 1.15, no sigma alarm.
+1. **All events lost, uncertainty flat.** P-1, seed 0, `lstm1.bias_hh_l0` index 226, bit 24: stored value 4,513 becomes 16,781,729. The clean model finds 2 of 3 events; the faulty one finds none. Sigma ratio 1.15, no sigma alarm.
 2. **One channel carries most failures again.** G-3 gives 54 of the 76, and its clean detector already misses its only event. Without it, 22 of 1,080 flips in bits 14 to 31 (2.0%) changed detection. Five channels had none.
 3. **What the range check misses.** 7 of 104 failures with 10% of weights hit, all at bits 1 to 4. Six are G-3. The seventh, F-8 seed 2 at bit 4, loses the channel's only event.
 4. **The forecast range check is still not usable as set.** All 9 single failures it "caught" are on F-8, M-2 and M-5, where it also alarms on every clean model. On the other channels it caught 0 of 67.
