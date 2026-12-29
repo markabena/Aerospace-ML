@@ -1,0 +1,8 @@
+rule,value,limit,passed
+"1 warned in time, 5 m",1,>= 0.95,True
+"1 warned in time, 10 m",1,>= 0.95,True
+"1 false alarms, fault-free",0.02222,<= 0.10,True
+2 best margin over the physics check,0.9889,>= 0.10,True
+"3 warned in time, 10 m, fault fully shared",0,<= 0.10,True
+"4 worst share of runs over the limit, single-sensor faults",0,<= 0.01,True
+"4 docked, fault-free",1,>= 0.90,True

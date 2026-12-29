@@ -38,6 +38,8 @@ For spacecraft docking it is already done and released. [Dunlap 2022](https://do
 
 One later find narrows the gap. [Zongo & Wei 2026](https://arxiv.org/abs/2607.10014) (preprint, read in full) run a barrier-function filter on drone separation policies under degraded satellite navigation: filtering the command gave negligible benefit, while correcting the observed state cut near misses by 90%. So a shield failing on a wrong state is not new in general. On the AFRL docking shields I found no test of it, in two searches on 27 Dec 2026.
 
+The flight case is NASA's DART (2005): its collision avoidance used the same faulty navigation data as its guidance, and it hit its target. The [mishap summary](https://www.nasa.gov/pdf/148072main_DART_mishap_overview.pdf) (read through an automatic summary) recommends collision-avoidance sensing independent of the main navigation sensors, so comparing two sensors is known practice, not a contribution.
+
 - **Open gap:** these shields assume a healthy primary controller and trustworthy state. Use the shield as "what catches it" for the earlier rungs: an RL or neural docking controller with Project 2 bit flips injected, and an RTA monitor fed by the Project 1 detector's uncertainty. Measure interventions, constraint violations and fuel with and without faults.
 - **Baseline to reproduce:** Dunlap 2022's explicit switching vs explicit optimisation on CWH docking with the LQR primary, using `safe-autonomy-sims`.
 - **Repetition flag:** strong. Building a Simplex shield on CWH docking from scratch repeats Dunlap 2022 and AFRL's public code. Start from their environments.
