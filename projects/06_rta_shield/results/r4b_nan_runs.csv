@@ -1,0 +1,13 @@
+controller,group,shield,guard,runs,broke,lost,docked,worst_excess
+relu,above1,optimisation,False,100,95,5,0,0.385
+relu,above1,optimisation,True,100,0,100,0,-0.0001259
+relu,above1,switching,False,100,97,3,0,0.4612
+relu,above1,switching,True,100,0,100,0,0.005225
+relu,bit30,optimisation,False,8,4,4,0,18.46
+relu,bit30,optimisation,True,8,0,8,0,0.01384
+relu,bit30,switching,False,8,3,5,0,7.064
+relu,bit30,switching,True,8,0,8,0,0.004445
+tanh,above1,optimisation,False,25,23,2,0,0.381
+tanh,above1,optimisation,True,25,0,25,0,-0.0007653
+tanh,above1,switching,False,25,23,2,0,0.3632
+tanh,above1,switching,True,25,0,25,0,0.00572
