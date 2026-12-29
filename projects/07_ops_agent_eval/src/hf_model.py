@@ -6,15 +6,38 @@ import gc
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers.integrations import sdpa_attention
 
 TEMPERATURE = 0.7
 TOP_P = 0.95
 MAX_NEW_TOKENS = 400        # short reasoning plus one tool call
 
 
+def avoid_slow_attention():
+    """Keep old GPUs such as the T4 on the memory-saving attention code.
+
+    A conversation run on its own has no padding mask, and transformers then asks
+    PyTorch for grouped-query attention. Before PyTorch 2.14 a T4 can only do that with the
+    plain "math" code, whose memory grows with the square of the length. Saying no here makes
+    a single conversation take the same route as a padded batch. The answer is the same.
+    """
+    if torch.cuda.is_available() and torch.cuda.get_device_capability(0) < (8, 0):
+        sdpa_attention.use_gqa_in_sdpa = lambda attention_mask, key, value: False
+
+
+def memory_note():
+    """Free and total memory of each GPU, for error messages."""
+    parts = []
+    for i in range(torch.cuda.device_count()):
+        free, total = torch.cuda.mem_get_info(i)
+        parts.append(f"GPU {i}: {free / 1e9:.1f} of {total / 1e9:.1f} GB free")
+    return ", ".join(parts)
+
+
 class HFModel:
     def __init__(self, spec, max_batch_tokens=24000):
         """spec: {'name': ..., 'revision': ...}. The revision pins the exact weights."""
+        avoid_slow_attention()
         self.spec = spec
         self.max_batch_tokens = max_batch_tokens
         self.tokenizer = AutoTokenizer.from_pretrained(spec["name"], revision=spec["revision"])
@@ -77,15 +100,17 @@ class HFModel:
                 out = self.model.generate(**ids, max_new_tokens=MAX_NEW_TOKENS,
                                           pad_token_id=self.tokenizer.pad_token_id,
                                           eos_token_id=self.stop_tokens, **options)
-        except torch.OutOfMemoryError:
-            out = None
+        except torch.OutOfMemoryError as error:
+            out, reason = None, str(error)
         if out is None:     # handled outside the except block so the memory is really released
+            length = ids["input_ids"].shape[1]
             del ids
             self._free()
             if len(conversations) == 1:
-                raise RuntimeError("Out of GPU memory on a single conversation.")
+                raise RuntimeError(f"Out of GPU memory on a single conversation of {length} tokens. "
+                                   f"After clean-up: {memory_note()}. {reason}")
             half = len(conversations) // 2
-            print(f"GPU memory full, splitting a batch of {len(conversations)}", flush=True)
+            print(f"GPU memory full, splitting a batch of {len(conversations)} x {length} tokens", flush=True)
             return self._generate(conversations[:half], **options) + self._generate(conversations[half:], **options)
         return self.tokenizer.batch_decode(out[:, ids["input_ids"].shape[1]:], skip_special_tokens=True)
 
