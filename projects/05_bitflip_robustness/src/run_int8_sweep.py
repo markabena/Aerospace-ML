@@ -48,7 +48,8 @@ def main(seeds=SEEDS, channels=CHANNELS, weight_bits=WEIGHT_BITS, bias_bits=BIAS
          n_weight=N_WEIGHT, n_bias=N_BIAS, n_dense=N_DENSE, data_dir=None, weights_dir=None,
          work_dir=None, results_dir=None, workers=4, name="f5_int8_faults"):
     jobs = [(s, c, weight_bits, bias_bits, n_weight, n_bias, n_dense) for s in seeds for c in channels]
-    return run_jobs(run_model, jobs, data_dir, weights_dir, work_dir, results_dir, workers, name)
+    return run_jobs(run_model, jobs, data_dir, weights_dir, work_dir, results_dir, workers, name,
+                    int_columns=("value_before", "value_after"))
 
 
 if __name__ == "__main__":
