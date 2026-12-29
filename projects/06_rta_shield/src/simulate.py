@@ -23,8 +23,11 @@ def start_far(rng):
 
 
 def run(x0, shield, steps, gain, phi, gamma, fault=faults.Fault(), onset=0, noise=(0.0, 0.0),
-        rng_noise=None, rng_fault=None):
-    """Simulate until the target is reached or ``steps`` run out. Returns arrays and flags."""
+        rng_noise=None, rng_fault=None, shield_view=None):
+    """Simulate until the target is reached or ``steps`` run out. Returns arrays and flags.
+
+    ``shield_view(k, true, measured)`` replaces the state the shield reads; the primary keeps ``measured``.
+    """
     rng_fault = rng_fault or np.random.default_rng(0)
     inject = faults.Injector(fault, onset, rng_fault)
     sigma = np.repeat(noise, 3)
@@ -38,7 +41,7 @@ def run(x0, shield, steps, gain, phi, gamma, fault=faults.Fault(), onset=0, nois
         z = inject.measure(k, x, x + draws[k])
         u = np.clip(-gain @ z, -cwh.U_MAX, cwh.U_MAX)
         u = inject.command(k, x, u)
-        u, by_shield, unsolved = shield(z, u)
+        u, by_shield, unsolved = shield(z if shield_view is None else shield_view(k, x, z), u)
         intervened += by_shield
         no_solution += unsolved
         if not np.isfinite(u).all():
