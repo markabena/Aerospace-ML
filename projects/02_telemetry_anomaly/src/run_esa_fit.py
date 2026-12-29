@@ -20,12 +20,14 @@ Run:  python -m src.run_esa_fit --out DIR [--raw-dir DIR] [--device cuda|cpu]
 """
 
 import argparse
+import http.client
 import json
 import os
 import platform
 import resource
 import shutil
 import time
+import urllib.request
 from pathlib import Path
 
 import numpy as np
@@ -54,15 +56,52 @@ def peak_memory_gb():
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * scale / 1e9
 
 
-def _fetch(mission, raw_dir, tries=3):
-    for k in range(tries):
+def download_resumable(url, dest, max_stalls=8, wait=15):
+    """Download ``url`` to ``dest``, carrying on where a dropped connection stopped.
+
+    Zenodo sends about 5 MB/s, so one mission takes over ten minutes and a dropped
+    connection must not cost the whole file. Gives up after ``max_stalls`` attempts
+    in a row that bring no new bytes. The MD5 is checked by the caller.
+    """
+    if dest.exists():
+        return
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    part = dest.with_suffix(dest.suffix + ".part")
+    stalls, reported, t0 = 0, 0, time.time()
+    while True:
+        have = part.stat().st_size if part.exists() else 0
+        start, total, problem = have, None, "connection closed early"
+        req = urllib.request.Request(url, headers={"Range": f"bytes={have}-"})
         try:
-            return dl.fetch_mission(mission, raw_dir, lightweight=True, delete_zip=True)
-        except OSError as e:                       # dropped connection: start the file again
-            if k == tries - 1:
-                raise
-            print(f"  download stopped ({e}); trying again", flush=True)
-            time.sleep(10)
+            with urllib.request.urlopen(req, timeout=60) as r:
+                # Zenodo sends no Content-Length, so the size comes from Content-Range.
+                if r.status != 206:
+                    raise dl.RangeNotSupported(f"{url}: server answered {r.status}, not 206")
+                total = int(r.headers["Content-Range"].rsplit("/", 1)[1])
+                with open(part, "ab" if have else "wb") as f:
+                    while block := r.read(dl.CHUNK):
+                        f.write(block)
+                        have += len(block)
+                        if have - reported >= 256 * dl.CHUNK:
+                            reported = have
+                            print(f"  {dest.name}: {have / 1e9:.2f} of {total / 1e9:.2f} GB, "
+                                  f"{(time.time() - t0) / 60:.0f} min", flush=True)
+        except (OSError, http.client.HTTPException) as e:
+            problem = f"{type(e).__name__}: {e}"
+        if total is not None and have == total:
+            part.rename(dest)
+            return
+        stalls = 0 if have > start else stalls + 1
+        if stalls >= max_stalls:
+            raise RuntimeError(f"{dest.name}: download failed at {have / 1e9:.2f} GB ({problem})")
+        print(f"  {dest.name}: {problem}; continuing from {have / 1e9:.2f} GB", flush=True)
+        time.sleep(wait * (stalls + 1))            # longer waits if the server stays busy
+
+
+def _fetch(mission, raw_dir):
+    if not dl._marker(raw_dir, mission).exists():
+        download_resumable(dl.url_for(mission), raw_dir / "zips" / dl.MISSIONS[mission]["file"])
+    dl.fetch_mission(mission, raw_dir, lightweight=True, delete_zip=True)   # checks the MD5
 
 
 def prepare_mission(mission, raw_dir, grid_dir, fetch=_fetch):
