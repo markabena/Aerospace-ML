@@ -2,11 +2,12 @@
 P3 R3 and R4b: neural docking controller, healthy and with one bit flipped, behind the shields.
 Rules: docs/superpowers/plans/2026-12-29-rta-shield-r3-r4b-neural-bitflips.md.
 
-Outputs in results/: r4b_training.csv, r4b_healthy.csv, r4b_flips.csv.gz and r4b_above1.csv (one row per run).
+Outputs in results/: r4b_training.csv, r4b_healthy.csv, r4b_flips.csv.gz r4b_above1.csv and, for
+R4c (plan 2026-12-29-rta-shield-r4c-reload.md), r4c_reload.csv (one row per run).
 Networks go to data/processed/r4b/ (never committed; training repeats with the same seed).
 
 Run from projects/06_rta_shield, in this order (only train needs torch):
-    python -m src.run_neural --part train | healthy | flips | above1 [--workers 4]
+    python -m src.run_neural --part train | healthy | flips | above1 | reload [--workers 4]
 """
 import argparse
 import multiprocessing as mp
@@ -26,6 +27,7 @@ RESULTS, WORK = ROOT / "results", ROOT / "data" / "processed" / "r4b"
 SEEDS, THRESHOLD_SEEDS = (0, 1, 2), (100, 101, 102)
 CONTROLLERS = ("tanh", "relu", "lqr")
 GROUPS, N_FLIPS, CHUNK = ("any", "bit30"), 300, 25
+RELOAD_FLIPS, PERIODS = 100, (10, 100)
 REPEATS = 5                 # starts per value of 1 or more, group "above1"
 
 
@@ -41,15 +43,16 @@ def raw_command(controller, state, z):
 
 
 class Primary:
-    """Healthy controller until ``onset``, faulty after it. Keeps what the checks need."""
+    """Healthy controller until ``onset``, faulty until ``repaired``. Keeps what the checks need."""
 
-    def __init__(self, controller, clean, faulty=None, onset=STEPS + 1, guard=False):
+    def __init__(self, controller, clean, faulty=None, onset=STEPS + 1, guard=False, repaired=STEPS + 1):
         self.controller, self.clean, self.faulty, self.onset, self.guard = controller, clean, faulty, onset, guard
+        self.repaired = repaired
         self.largest, self.largest_change, self.bad = 0.0, 0.0, 0
 
     def __call__(self, k, z):
         u = raw_command(self.controller, self.clean, z)
-        if k >= self.onset:
+        if self.onset <= k < self.repaired:
             wrong = raw_command(self.controller, self.faulty, z)
             with np.errstate(invalid="ignore"):
                 change = np.abs(np.clip(wrong, -cwh.U_MAX, cwh.U_MAX) - np.clip(u, -cwh.U_MAX, cwh.U_MAX))
@@ -146,9 +149,33 @@ def flip_job(args):
     return rows
 
 
+def next_check(onset, period):
+    """Step of the first checksum run after a flip at ``onset``; checks run at multiples of ``period``."""
+    return (onset // period + 1) * period
+
+
+def reload_job(args):
+    """R4c: the flips of flip_job's bit-30 group again, with the weights reloaded when the checksum fails."""
+    controller, net, name = args
+    p2 = siblings.load("05_bitflip_robustness", "bitflip", "checks")
+    clean, shield, rows = load(controller, net), Shield(name), []
+    for rep in range(RELOAD_FLIPS):
+        rng = np.random.default_rng([net, rep, GROUPS.index("bit30"), CONTROLLERS.index(controller), 4])
+        tensor, index, bit = draw_flip(clean, "bit30", rng)
+        faulty = p2["bitflip"].apply_fault(clean, p2["bitflip"].Fault(bit, {tensor: np.array([index])}))
+        start, onset = rep % STARTS, onset_of(net, rep % STARTS)
+        noticed = p2["checks"].checksum(faulty) != p2["checks"].checksum(clean)
+        for period in PERIODS:
+            back = next_check(onset, period) if noticed else STEPS + 1
+            r = fly(shield, Primary(controller, clean, faulty, onset, guard=True, repaired=back), net, start)
+            rows.append({"controller": controller, "network": net, "rep": rep, "tensor": tensor, "index": index,
+                         "start": start, "onset": onset, "shield": name, "period": period, "repaired": back, **r})
+    return rows
+
+
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--part", choices=("train", "healthy", "flips", "above1"), required=True)
+    p.add_argument("--part", choices=("train", "healthy", "flips", "above1", "reload"), required=True)
     p.add_argument("--workers", type=int, default=4)
     a = p.parse_args()
     WORK.mkdir(parents=True, exist_ok=True)
@@ -166,6 +193,9 @@ def main():
                 jobs = [(c, n, g, k) for c in CONTROLLERS for n in SEEDS for g in GROUPS for k in range(0, N_FLIPS, CHUNK)]
             elif a.part == "above1":
                 job, out, jobs = flip_job, "r4b_above1.csv", [(c, n, "above1", 0) for c, n in networks]
+            elif a.part == "reload":
+                job, out = reload_job, "r4c_reload.csv"
+                jobs = [(c, n, s) for c in CONTROLLERS for n in SEEDS for s in NAMES[1:]]
             rows = []
             for done, part in enumerate(pool.imap(job, jobs, chunksize=1), 1):
                 rows += part
