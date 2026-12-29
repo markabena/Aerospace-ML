@@ -83,7 +83,9 @@ def fly(shield, primary, seed, start):
     phi, gamma = cwh.discretise()
     r = simulate.run(simulate.start_near(np.random.default_rng([seed, start, 0])), shield, STEPS, cwh.lqr_gain(),
                      phi, gamma, noise=NOISE, rng_noise=np.random.default_rng([seed, start, 2]), primary=primary)
-    return {**simulate.outcome(r, TOLERANCE), "largest_command": primary.largest,
+    out = simulate.outcome(r, TOLERANCE)
+    del out["onset"]                             # that is the sensor fault's, unused here
+    return {**out, "largest_command": primary.largest,
             "largest_change": primary.largest_change, "bad_commands": primary.bad}
 
 

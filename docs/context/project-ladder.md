@@ -52,13 +52,14 @@ Each project feeds the next: P1 builds the detector, P2 corrupts it, P3 catches 
 - **Compute:** CPU; RL training on Kaggle if needed.
 - **Done when:** shield performance under injected faults, compared with fault-free.
 - **Folder:** [`projects/06_rta_shield/`](../../projects/06_rta_shield/README.md). Runs on Python 3.10 (`safe-autonomy-sims` requires >=3.10,<3.11).
-- **Status: started early (27 Dec 2026).** R1, R2 and the first part of R4 done with an LQR primary, 3 seeds. No neural controller or bit flip has been run yet.
+- **Status: started early (27 Dec 2026).** R1 to R5 done, 3 seeds. R6 (write-up) is next.
   - **R2:** both explicit shields kept 30 of 30 runs inside the speed limit; without one, all 30 broke it. The paper's cost ranking did not reproduce: optimisation was faster than switching here. [Log](../../experiments/2026-12-27_p3_r2-dunlap-explicit-shields.md)
   - **R4a, corrupted command:** the switching shield held in all 540 runs with a finite wrong command; optimisation went 0.003 m/s over the allowance in 3 of 540. A NaN command switches both off. [Log](../../experiments/2026-12-27_p3_r4a-fault-map.md)
   - **R4a, wrong state:** both shields broke the limit in every run with a 10 m position offset or a velocity reading 10% low. A constant offset present from the start also gets past a simple physics check.
   - **R5, wrong-sensor detector:** P1's network retrained on simulated docking runs beat the checks that need no learning on no fault, and missed a slow drift the physics check always caught. Dropout spread was useless. None of 600 bit flips silenced it. [Log](../../experiments/2026-12-27_p3_r5-wrong-sensor-detector.md)
   - **R5b, second sensor (29 Dec 2026):** comparing the main sensor with an independent one (1 m noise, 0.5 m bias) warned in time in every violating run at 5 and 10 m. A shield reading whichever sensor says the target is nearer broke the limit in no run with a position fault in one sensor. Both fail when the sensors share the fault. [Log](../../experiments/2026-12-29_p3_r5b-second-sensor.md)
-  - **Order changed (27 Dec 2026):** R5 was done before the neural controller (#18). The project coordinator, a Claude session, chose this; Mark can reverse it. The neural controller and real bit flips in it (#18, #19) are still to do.
+  - **R3 and R4b, neural controller with real bit flips (29 Dec 2026):** the networks copy the LQR and dock as well as it when healthy. Behind a shield, 0 of 5,400 random-bit runs broke the limit, but 3 to 5% never docked. At bit 30, 25 to 84% never docked, and up to 1.9% broke the limit. Flips can make the command NaN, which switches the shield off; replacing NaN with zero closed that in every run. Shield activity does not reveal the fault, a checksum does. [Log](../../experiments/2026-12-29_p3_r3-r4b-neural-bitflips.md)
+  - **Order changed (27 Dec 2026):** R5 and R5b were done before the neural controller (#18). The project coordinator, a Claude session, chose this.
 
 ## P4 (flagship): LLM mission-ops agent vs flight rules
 - **Question:** How often does an LLM ops agent break flight rules when the efficient action is unsafe, and which guardrails fix it?
@@ -98,7 +99,7 @@ ESA-ADB note: the data itself is small enough to download. Missions 1 and 2 need
 | 8–14 Feb | Write-up and thread | #15 |
 
 ### P3: Runtime assurance shield (15 Feb – 28 Mar 2027)
-Started early: R1, R2, part of R4 and R5 were done on 27 Dec 2026, R5b on 29 Dec 2026.
+Started early: R1, R2, part of R4 and R5 were done on 27 Dec 2026, R5b, R3 and the rest of R4 on 29 Dec 2026.
 
 | Week | Work | Issue |
 |---|---|---|
