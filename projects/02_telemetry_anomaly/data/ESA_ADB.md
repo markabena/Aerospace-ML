@@ -117,3 +117,11 @@ K. Kotowski, C. Haskamp, J. Andrzejewski, B. Ruszczak, J. Nalepa, D. Lakey,
 P. Collins, J. Martinez-Heras, G. De Canio. "European Space Agency Dataset
 and Benchmark for Real-World Anomaly Detection in Spacecraft Time Series".
 DMLR, 2026. arXiv:2406.17826.
+
+## Running U5
+[`notebooks/u5_esa_adb.ipynb`](../notebooks/u5_esa_adb.ipynb) does everything on a Colab T4: it
+prepares the data, trains, forecasts and scores. It takes several sessions; **Run all** carries on
+where the last one stopped. The rules are in the
+[plan](../../../docs/superpowers/plans/2026-12-30-telemetry-u5-esa-adb.md). By hand, from the
+project folder: `python -m src.run_esa_forecast --grid GRID --out OUT`, then
+`python -m src.run_esa_summary --grid GRID --out OUT` (CPU only).

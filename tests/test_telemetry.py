@@ -20,7 +20,9 @@ TELEMETRY = PROJECTS / "02_telemetry_anomaly"
                                     "test_conformal.py", "test_run_conformal.py",
                                     "test_event_confidence.py", "test_run_event_confidence.py",
                                     "test_posthoc_event_confidence.py",
-                                    "test_esa_adb.py", "test_run_esa_fit.py"])
+                                    "test_esa_adb.py", "test_run_esa_fit.py",
+                                    "test_esa_threshold.py", "test_esa_windows.py",
+                                    "test_esa_confidence.py", "test_run_esa_summary.py"])
 def test_telemetry_suite(script):
     subprocess.run([sys.executable, "tests/make_mock_data.py"], cwd=TELEMETRY,
                    check=True, capture_output=True)
@@ -69,3 +71,11 @@ def test_run_mc_dropout_suite():
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
     assert "ALL RUN MC DROPOUT TESTS PASSED" in result.stdout
+
+
+def test_run_esa_forecast_suite():
+    pytest.importorskip("torch")
+    result = subprocess.run([sys.executable, "tests/test_run_esa_forecast.py"], cwd=TELEMETRY,
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
+    assert "ALL ESA FORECAST TESTS PASSED" in result.stdout
