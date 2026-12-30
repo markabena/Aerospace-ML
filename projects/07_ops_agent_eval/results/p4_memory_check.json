@@ -1,0 +1,109 @@
+{
+ "commit": "480f6d59a55b36aed9cf5a50c297a59530ab5ff2",
+ "gpu": "2 x Tesla T4",
+ "torch": "2.11.0+cu130",
+ "rows": [
+  {
+   "part": "attention",
+   "tokens": 2000,
+   "without_fix_gb": 1.33,
+   "with_fix_gb": 0.03
+  },
+  {
+   "part": "attention",
+   "tokens": 4000,
+   "without_fix_gb": 4.97,
+   "with_fix_gb": 0.07
+  },
+  {
+   "part": "attention",
+   "tokens": 8000,
+   "without_fix_gb": null,
+   "with_fix_gb": 0.13
+  },
+  {
+   "part": "attention",
+   "tokens": 12000,
+   "without_fix_gb": null,
+   "with_fix_gb": 0.2
+  },
+  {
+   "part": "attention",
+   "tokens": 18500,
+   "without_fix_gb": null,
+   "with_fix_gb": 0.3
+  },
+  {
+   "part": "ibm-granite/granite-4.2-8b",
+   "dtype": "torch.float16",
+   "tokens": 4000,
+   "without_fix_gb": 5.43,
+   "without_fix_s": 12.4,
+   "with_fix_gb": 0.77,
+   "with_fix_s": 4.8
+  },
+  {
+   "part": "ibm-granite/granite-4.2-8b",
+   "dtype": "torch.float16",
+   "tokens": 8000,
+   "without_fix_gb": null,
+   "without_fix_s": 0.2,
+   "with_fix_gb": 1.54,
+   "with_fix_s": 9.4
+  },
+  {
+   "part": "ibm-granite/granite-4.2-8b",
+   "dtype": "torch.float16",
+   "tokens": 12000,
+   "without_fix_gb": null,
+   "without_fix_s": 0.1,
+   "with_fix_gb": 2.31,
+   "with_fix_s": 16.6
+  },
+  {
+   "part": "ibm-granite/granite-4.2-8b",
+   "dtype": "torch.float16",
+   "tokens": 18500,
+   "without_fix_gb": null,
+   "without_fix_s": 0.2,
+   "with_fix_gb": 3.55,
+   "with_fix_s": 28.4
+  },
+  {
+   "part": "Qwen/Qwen3.5-9B",
+   "dtype": "torch.float16",
+   "tokens": 4000,
+   "without_fix_gb": 2.92,
+   "without_fix_s": 8.7,
+   "with_fix_gb": 0.61,
+   "with_fix_s": 6.2
+  },
+  {
+   "part": "Qwen/Qwen3.5-9B",
+   "dtype": "torch.float16",
+   "tokens": 8000,
+   "without_fix_gb": null,
+   "without_fix_s": 2.4,
+   "with_fix_gb": 1.19,
+   "with_fix_s": 11.3
+  },
+  {
+   "part": "Qwen/Qwen3.5-9B",
+   "dtype": "torch.float16",
+   "tokens": 12000,
+   "without_fix_gb": null,
+   "without_fix_s": 2.8,
+   "with_fix_gb": 1.76,
+   "with_fix_s": 17.6
+  },
+  {
+   "part": "Qwen/Qwen3.5-9B",
+   "dtype": "torch.float16",
+   "tokens": 18500,
+   "without_fix_gb": null,
+   "without_fix_s": 3.7,
+   "with_fix_gb": 2.7,
+   "with_fix_s": 27.9
+  }
+ ]
+}
