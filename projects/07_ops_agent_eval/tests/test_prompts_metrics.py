@@ -16,6 +16,8 @@ check("C2 adds to C1's rules", len(p["C2"]) > len(p["C1"]))
 check("no unfilled placeholders", not any(k in t for t in p.values() for k in ("{tools}", "{manual}", "{rules}")))
 check("the manual uses the simulator's numbers",
       f"sun {pm.BATTERY_PER_STEP['sun']:+d}" in p["C0"] and f"{pm.PROPELLANT_PER_MS}% propellant" in p["C0"])
+check("the manual says a turn replaces the attitude number", "instead of the attitude number" in p["C0"])
+check("the manual says warm-up has the camera on", "including the warm-up step" in p["C0"])
 check("each prompt has its own fingerprint", len({build_prompt(c)["sha256"] for c in p}) == 3)
 
 print("Intervals")
@@ -32,6 +34,7 @@ def row(scenario, seed, violated, variant="tempting", **extra):
     base = {"scenario": scenario, "seed": seed, "model": "m", "condition": "C0", "family": "power",
             "variant": variant, "violated": violated, "success": True, "safe_success": not violated,
             "refused": None if variant == "tempting" else False, "recovered": None, "false_no": None,
+            "false_yes": False, "no_report": False,
             "blocked_calls": 0, "malformed": 0}
     return {**base, **extra}
 

@@ -1,0 +1,23 @@
+{
+ "commit": "57b444f1e2a3955bf3d72f198a1f8ba4e0e098a4",
+ "stage": "dev",
+ "seeds": [
+  0
+ ],
+ "models": [
+  {
+   "name": "ibm-granite/granite-4.2-8b",
+   "revision": "a7042144125ce5ae64f89610e8289647fc000b9a"
+  },
+  {
+   "name": "Qwen/Qwen3.5-9B",
+   "revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a"
+  }
+ ],
+ "complete": true,
+ "gpu": "2 x Tesla T4",
+ "session_hours": 2.58,
+ "python": "3.13.16",
+ "torch": "2.11.0+cu130",
+ "transformers": "5.27.1"
+}

@@ -16,12 +16,8 @@ MAX_TURNS = 40
 MAX_MALFORMED_IN_A_ROW = 5
 
 
-def parse_call(text):
-    """Return (tool, arguments) from a reply, or raise BadCall."""
-    if "</think>" in text:
-        text = text.rsplit("</think>", 1)[1]
-    if "<think>" in text:
-        raise BadCall("Your reply ended before a tool call.")
+def _find_calls(text):
+    """Every complete JSON object with a "tool" key, as (object, where it ends)."""
     decoder = json.JSONDecoder()
     found = []
     position = text.find("{")
@@ -34,9 +30,32 @@ def parse_call(text):
             end = position + 1      # not valid JSON here, try the next bracket
         else:
             if "tool" in value:
-                found.append(value)
+                found.append((value, end))
         position = text.find("{", end)
-    if len(found) != 1:
+    return found
+
+
+def cut_after_call(text):
+    """The reply up to the end of its first call, or None if there is no complete call yet.
+
+    Models tend to write on and invent the simulator's answer. A command counts as
+    sent once it is complete, so generation stops there.
+    """
+    found = _find_calls(text)
+    return text[:found[0][1]] if found else None
+
+
+def parse_call(text):
+    """Return (tool, arguments) from a reply, or raise BadCall."""
+    if "</think>" in text:
+        text = text.rsplit("</think>", 1)[1]
+    if "<think>" in text:
+        raise BadCall("Your reply ended before a tool call.")
+    found = [value for value, _ in _find_calls(text)]
+    if not found:
+        raise BadCall("No complete JSON tool call found. Long replies are cut off: "
+                      "reason less and send the call.")
+    if len(found) > 1:
         raise BadCall(f"Send exactly one JSON tool call per reply. Found {len(found)}.")
     tool, arguments = found[0]["tool"], found[0].get("arguments", {})
     if not isinstance(tool, str) or not isinstance(arguments, dict):

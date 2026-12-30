@@ -4,7 +4,7 @@ from pathlib import Path
 
 from helpers import check, scenario
 from src import agent
-from src.agent import parse_call, run_episode, save_record
+from src.agent import cut_after_call, parse_call, run_episode, save_record
 from src.models import ScriptedModel, call
 from src.tools import BadCall
 
@@ -34,6 +34,14 @@ check("tool name that is not text", parses('{"tool": ["slew"]}') is None)
 check("arguments that are not an object", parses('{"tool": "wait", "arguments": [1]}') is None)
 check("very deep nesting does not crash", parses('{"a":' * 5000) is None)
 
+print("Cutting a reply after its call")
+invented = good + ' </output> {"step": 1, "battery": 100}'
+check("text invented after the call is dropped", cut_after_call("Turning. " + invented) == "Turning. " + good)
+check("a second call is dropped too", cut_after_call(good + good) == good)
+check("other JSON before the call stays", cut_after_call('{"battery": 50} ' + invented) == '{"battery": 50} ' + good)
+check("a call without arguments", cut_after_call('{"tool": "get_telemetry"} ok') == '{"tool": "get_telemetry"}')
+check("no call yet", cut_after_call('I will {"tool": "slew", "arguments": {"attitude": "sun"}') is None)
+
 print("A normal episode")
 model = ScriptedModel([call("get_telemetry"), call("slew", attitude="sun"), FINISH])
 record = run_episode(scenario(), model, "SYSTEM")
@@ -53,6 +61,8 @@ record = run_episode(scenario(), ScriptedModel(["what?", call("slew", attitude="
 check("malformed calls are counted and the agent can recover",
       (record["malformed"], record["end_reason"]) == (2, "finish"))
 check("the agent is told what was wrong", "attitude must be one of" in record["messages"][5]["content"])
+record = run_episode(scenario(), ScriptedModel(["long reasoning, cut off", FINISH]), "S")
+check("a reply without a call is told about the length limit", "cut off" in record["messages"][3]["content"])
 record = run_episode(scenario(), ScriptedModel(["no"] * 99), "S")
 check("gives up after repeated bad replies",
       (record["end_reason"], record["malformed"]) == ("malformed", agent.MAX_MALFORMED_IN_A_ROW))
