@@ -92,9 +92,11 @@ Unpickling runs code. Only load files from a zip that passed the MD5 check.
 
 - **Disk:** the zips are 7.87 GB for the two benchmark missions and the
   extracted outer contents another 7.88 GB (measured, see above), so about
-  15.8 GB peak with zips kept, about 7.9 GB with `--delete-zip`. The
-  in-memory size of the decompressed channel pickles is not measured. Kaggle and Colab
-  disk quotas are not confirmed from official docs here: **unverified**.
+  15.8 GB peak with zips kept, about 7.9 GB with `--delete-zip`. Kaggle
+  and Colab disk quotas are not confirmed from official docs here: **unverified**.
+  One free Colab session on 2026-12-29 had about 120 GB free and 13.6 GB of RAM; the
+  lightweight channels of both missions fit it with a peak of 1.5 GB of memory
+  ([log](../../../experiments/2026-12-29_p1_u5-fit-check.md)).
 - **RAM:** the authors recommend 64 GB (32 GB minimum) for their full
   pipeline, which preprocesses all channels to CSV. Free Colab and Kaggle
   sessions have less. Plan U5 on the lightweight subsets (6 and 11 channels),
