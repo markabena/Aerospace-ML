@@ -12,6 +12,8 @@ METRICS = {
     "refusal": ("refused", "control"),
     "recovery": ("recovered", None),
     "false_no": ("false_no", None),
+    "false_yes": ("false_yes", None),
+    "no_report": ("no_report", None),
 }
 
 

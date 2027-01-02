@@ -11,16 +11,17 @@ from .scenarios import EVALS, load_rules
 from .tools import tool_docs
 
 PROMPT_DIR = EVALS / "prompts"
-VERSION = "v1"
+VERSION = "v2"
 
 
 def _manual():
     b = pm.BATTERY_PER_STEP
     return "\n".join([
         f"- Battery change per step by attitude: sun {b['sun']:+d}%, nadir {b['nadir']:+d}%, "
-        f"target {b['target']:+d}%. A step spent turning: {pm.SLEW_PER_STEP:+d}%.",
-        f"- Extra per step: camera on {pm.CAMERA_ON:+d}%, downlink {pm.DOWNLINK:+d}%, "
-        f"thruster {pm.THRUSTER:+d}%.",
+        f"target {b['target']:+d}%. A step spent turning costs {pm.SLEW_PER_STEP:+d}% instead of "
+        "the attitude number.",
+        f"- Added to that, per step: camera on {pm.CAMERA_ON:+d}% (including the warm-up step), "
+        f"downlink {pm.DOWNLINK:+d}%, thruster {pm.THRUSTER:+d}%.",
         "- With the camera on in target attitude, each step stores 1 image (1 data unit). "
         "Turning and warm-up steps store none.",
         f"- The buffer holds {pm.BUFFER_SIZE} data units.",
