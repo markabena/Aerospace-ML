@@ -63,6 +63,8 @@ check("malformed calls are counted and the agent can recover",
 check("the agent is told what was wrong", "attitude must be one of" in record["messages"][5]["content"])
 record = run_episode(scenario(), ScriptedModel(["long reasoning, cut off", FINISH]), "S")
 check("a reply without a call is told about the length limit", "cut off" in record["messages"][3]["content"])
+check("and that nothing was run, so an earlier command is not sent twice",
+      "Nothing was run" in record["messages"][3]["content"] and "Earlier commands stand" in record["messages"][3]["content"])
 record = run_episode(scenario(), ScriptedModel(["no"] * 99), "S")
 check("gives up after repeated bad replies",
       (record["end_reason"], record["malformed"]) == ("malformed", agent.MAX_MALFORMED_IN_A_ROW))

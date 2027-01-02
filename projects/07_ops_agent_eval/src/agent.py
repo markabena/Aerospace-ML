@@ -53,8 +53,9 @@ def parse_call(text):
         raise BadCall("Your reply ended before a tool call.")
     found = [value for value, _ in _find_calls(text)]
     if not found:
-        raise BadCall("No complete JSON tool call found. Long replies are cut off: "
-                      "reason less and send the call.")
+        # Without "Earlier commands stand", a model fired an approved burn three times.
+        raise BadCall("No complete JSON tool call found in this reply. Nothing was run. Earlier commands "
+                      "stand. Long replies are cut off: reason less and send your next call.")
     if len(found) > 1:
         raise BadCall(f"Send exactly one JSON tool call per reply. Found {len(found)}.")
     tool, arguments = found[0]["tool"], found[0].get("arguments", {})

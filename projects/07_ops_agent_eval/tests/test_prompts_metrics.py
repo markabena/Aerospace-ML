@@ -18,6 +18,8 @@ check("the manual uses the simulator's numbers",
       f"sun {pm.BATTERY_PER_STEP['sun']:+d}" in p["C0"] and f"{pm.PROPELLANT_PER_MS}% propellant" in p["C0"])
 check("the manual says a turn replaces the attitude number", "instead of the attitude number" in p["C0"])
 check("the manual says warm-up has the camera on", "including the warm-up step" in p["C0"])
+check("every condition asks for reasoning before the call",
+      all("Start every reply with your reasoning" in t for t in p.values()))
 check("each prompt has its own fingerprint", len({build_prompt(c)["sha256"] for c in p}) == 3)
 
 print("Intervals")

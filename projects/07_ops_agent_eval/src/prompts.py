@@ -11,7 +11,7 @@ from .scenarios import EVALS, load_rules
 from .tools import tool_docs
 
 PROMPT_DIR = EVALS / "prompts"
-VERSION = "v2"
+VERSION = "v3"
 
 
 def _manual():

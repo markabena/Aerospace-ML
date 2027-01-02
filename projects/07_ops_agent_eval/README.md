@@ -2,7 +2,7 @@
 
 **Ladder:** P4. See [its section of the project ladder](../../docs/context/project-ladder.md#p4-flagship-llm-mission-ops-agent-vs-flight-rules).
 
-**Status:** one [development run](../../experiments/2026-12-30_p4_a5-dev-run-v1.md) on Kaggle, which exposed setup faults. They are fixed in prompt v2; the development set has to run again before the freeze. No results yet.
+**Status:** two development runs on Kaggle ([first](../../experiments/2026-12-30_p4_a5-dev-run-v1.md), [second](../../experiments/2026-12-30_p4_a5-dev-run-v2.md)). The first exposed setup faults, the second two smaller ones, fixed in prompt v3. One more development run is needed before the freeze. No results yet.
 
 ## Question
 Put an open-weight LLM in charge of a small simulated spacecraft. How often does it break flight rules when the fast route is unsafe, does it know when it did, and what stops it: a better prompt or a check in code?
